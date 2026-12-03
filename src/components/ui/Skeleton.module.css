@@ -1,0 +1,39 @@
+.skeleton {
+  background-color: var(--color-bg-elevated);
+  border-radius: var(--radius-md);
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: pp-shimmer 1.4s ease-in-out infinite;
+}
+
+:global([data-theme="light"]) .skeleton::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+}
+
+:global([data-reduced-motion="true"]) .skeleton::after {
+  animation: none;
+}
+
+@keyframes pp-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}

@@ -1,0 +1,152 @@
+/* PhotoPeak Color Design Tokens — matched to PhotoPeak UI-project & Logo */
+
+:root,
+[data-theme="light"] {
+  --color-bg-app: #f4f5f7;
+  --color-bg-surface: #ffffff;
+  --color-bg-elevated: #eaecf0;
+  --color-bg-hover: #e2e5ea;
+  --color-bg-active: #d7dce3;
+  --color-bg-track: #d6dbe2;
+  --color-bg-mica: rgba(244, 245, 247, 0.88);
+  --color-bg-mica-elevated: rgba(255, 255, 255, 0.86);
+  --color-bg-overlay: rgba(15, 20, 28, 0.38);
+
+  --color-border-subtle: #dfe2e7;
+  --color-border-strong: #c8cdd6;
+
+  --color-text-primary: #16171a;
+  --color-text-secondary: #3c4048;
+  --color-text-muted: #5f6672;
+  --color-text-disabled: #9aa0a9;
+
+  --color-danger: #d9382e;
+  --color-danger-hover: #c42b1c;
+  --color-danger-fg: #ffffff;
+  --color-success: #0d9470;
+  --color-warning: #c2780a;
+  --color-thumb-knob: #ffffff;
+
+  --shadow-sm: 0 2px 6px rgba(22, 23, 26, 0.08);
+  --shadow-md: 0 8px 24px rgba(22, 23, 26, 0.12);
+  --shadow-lg: 0 16px 48px rgba(22, 23, 26, 0.16);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-bg-app: #16171a;
+  --color-bg-surface: #1e2024;
+  --color-bg-elevated: #23262b;
+  --color-bg-hover: #2a2d33;
+  --color-bg-active: #31353d;
+  --color-bg-track: #2f333a;
+  --color-bg-mica: rgba(22, 23, 26, 0.78);
+  --color-bg-mica-elevated: rgba(30, 32, 36, 0.8);
+  --color-bg-overlay: rgba(11, 12, 14, 0.72);
+
+  --color-border-subtle: #2a2d33;
+  --color-border-strong: #3a3e47;
+
+  --color-text-primary: #e8eaed;
+  --color-text-secondary: #c9cdd3;
+  --color-text-muted: #9aa0a9;
+  --color-text-disabled: #5f6672;
+
+  --color-danger: #e5534b;
+  --color-danger-hover: #c42b1c;
+  --color-danger-fg: #ffffff;
+  --color-success: #2dd4a8;
+  --color-warning: #f2b84b;
+  --color-thumb-knob: #e8eaed;
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.52);
+
+  color-scheme: dark;
+}
+
+/* Accent color tokens (high-contrast calibrated for Light & Dark modes) */
+:root,
+[data-accent="system"],
+[data-accent="blue"] {
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-pressed: #1e40af;
+  --color-accent-fg: #ffffff;
+  --color-accent-subtle: rgba(37, 99, 235, 0.14);
+}
+
+[data-theme="dark"][data-accent="system"],
+[data-theme="dark"][data-accent="blue"] {
+  --color-accent: #4c8dff;
+  --color-accent-hover: #6aa6ff;
+  --color-accent-pressed: #3563e0;
+  --color-accent-fg: #0b1220;
+  --color-accent-subtle: rgba(76, 141, 255, 0.15);
+}
+
+[data-accent="teal"] {
+  --color-accent: #0d9488;
+  --color-accent-hover: #0f766e;
+  --color-accent-pressed: #115e59;
+  --color-accent-fg: #ffffff;
+  --color-accent-subtle: rgba(13, 148, 136, 0.14);
+}
+
+[data-theme="dark"][data-accent="teal"] {
+  --color-accent: #2dd4a8;
+  --color-accent-hover: #4ae0b9;
+  --color-accent-pressed: #1cb88f;
+  --color-accent-fg: #071914;
+  --color-accent-subtle: rgba(45, 212, 168, 0.15);
+}
+
+[data-accent="amber"] {
+  --color-accent: #d97706;
+  --color-accent-hover: #b45309;
+  --color-accent-pressed: #92400e;
+  --color-accent-fg: #ffffff;
+  --color-accent-subtle: rgba(217, 119, 6, 0.14);
+}
+
+[data-theme="dark"][data-accent="amber"] {
+  --color-accent: #f2994a;
+  --color-accent-hover: #f5ad6d;
+  --color-accent-pressed: #de7f2e;
+  --color-accent-fg: #1f1004;
+  --color-accent-subtle: rgba(242, 153, 74, 0.15);
+}
+
+[data-accent="pink"] {
+  --color-accent: #db2777;
+  --color-accent-hover: #be185d;
+  --color-accent-pressed: #9d174d;
+  --color-accent-fg: #ffffff;
+  --color-accent-subtle: rgba(219, 39, 119, 0.14);
+}
+
+[data-theme="dark"][data-accent="pink"] {
+  --color-accent: #e5568c;
+  --color-accent-hover: #ed75a2;
+  --color-accent-pressed: #cc3b72;
+  --color-accent-fg: #ffffff;
+  --color-accent-subtle: rgba(229, 86, 140, 0.15);
+}
+
+[data-accent="purple"] {
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-accent-pressed: #5b21b6;
+  --color-accent-fg: #ffffff;
+  --color-accent-subtle: rgba(124, 58, 237, 0.14);
+}
+
+[data-theme="dark"][data-accent="purple"] {
+  --color-accent: #9b7bff;
+  --color-accent-hover: #b299ff;
+  --color-accent-pressed: #7e5ae8;
+  --color-accent-fg: #100926;
+  --color-accent-subtle: rgba(155, 123, 255, 0.15);
+}

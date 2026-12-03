@@ -1,0 +1,222 @@
+.container {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+  outline: none;
+}
+
+.stickySlot {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  height: 0;
+  overflow: visible;
+}
+
+.stickyHeader {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: var(--color-bg-app);
+  padding: 2px 0;
+}
+
+.groupTitle {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+}
+
+.groupCount {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-base);
+}
+
+.virtualCanvas {
+  position: relative;
+  width: 100%;
+}
+
+.rowHeader {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: var(--color-bg-app);
+  contain: layout style;
+}
+
+.rowGrid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  contain: layout style;
+}
+
+.tile {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background-color: var(--color-bg-surface);
+  cursor: pointer;
+  flex: none;
+  contain: layout style paint;
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    outline-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.tile:hover .tileImg {
+  transform: scale(1.035);
+}
+
+.tileSelected {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.tilePressing {
+  transform: scale(0.96);
+}
+
+.tileImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform var(--duration-normal) var(--ease-standard);
+}
+
+.checkBadge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.75);
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+  cursor: pointer;
+}
+
+.tile:hover .checkBadgeHover,
+.checkBadgeVisible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.checkBadgeHover {
+  background-color: rgba(22, 23, 26, 0.55);
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  color: #ffffff;
+}
+
+.checkBadgeVisible {
+  background-color: var(--color-accent);
+  border: none;
+  color: var(--color-accent-fg);
+}
+
+.favPill {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background-color: rgba(22, 23, 26, 0.68);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-instant) var(--ease-standard);
+}
+
+.tile:hover .favPill,
+.favPillActive {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.favPillActive {
+  color: #ff5c7c;
+}
+
+.tileLabel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 16px 8px 6px;
+  background: linear-gradient(transparent, rgba(10, 11, 14, 0.72));
+  color: #e8eaed;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+  pointer-events: none;
+}
+
+.tile:hover .tileLabel {
+  opacity: 1;
+}
+
+.marquee {
+  position: absolute;
+  z-index: 15;
+  background-color: var(--color-accent-subtle);
+  border: 1px solid var(--color-accent);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.emptyState {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  text-align: center;
+  padding: var(--space-6);
+}
+
+.loadMoreBar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4) var(--space-8);
+}
+
+.loadMoreMeta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

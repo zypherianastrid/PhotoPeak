@@ -1,0 +1,136 @@
+.panel {
+  width: 300px;
+  flex: none;
+  margin: 8px 16px 16px 0;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  animation: pp-info-slide var(--duration-slow) var(--ease-standard);
+}
+
+.title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: var(--space-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.key {
+  color: var(--color-text-muted);
+  flex: none;
+}
+
+.val {
+  color: var(--color-text-primary);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectionLabel {
+  color: var(--color-text-muted);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.histBox {
+  width: 100%;
+  height: 64px;
+  position: relative;
+}
+
+.histSvg {
+  width: 100%;
+  height: 64px;
+  display: block;
+}
+
+.stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.starBtn {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  transition:
+    transform var(--duration-instant) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.starBtn:hover {
+  transform: scale(1.14);
+}
+
+.starFilled {
+  color: var(--color-warning);
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.tagPill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tagRemove {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  display: inline-flex;
+}
+
+.tagRemove:hover {
+  color: var(--color-text-primary);
+}
+
+.gpsBtn {
+  color: var(--color-accent);
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+.gpsBtn:hover {
+  text-decoration: underline;
+}
+
+@keyframes pp-info-slide {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

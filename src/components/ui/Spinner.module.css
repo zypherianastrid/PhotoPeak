@@ -1,0 +1,21 @@
+.spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--color-accent);
+}
+
+.svg {
+  animation: pp-spin 0.85s linear infinite;
+}
+
+@keyframes pp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:global([data-reduced-motion="true"]) .svg {
+  animation-duration: 1.8s;
+}

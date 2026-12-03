@@ -1,0 +1,68 @@
+.field {
+  height: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: var(--transition-colors);
+}
+
+.field:hover:not(.disabled) {
+  border-color: var(--color-border-strong);
+}
+
+.field:focus-within:not(.disabled) {
+  border-color: var(--color-accent);
+}
+
+.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stepBtn {
+  width: 30px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-instant) var(--ease-standard),
+    color var(--duration-instant) var(--ease-standard),
+    transform var(--duration-instant) var(--ease-standard);
+}
+
+.stepBtn:hover:not(.stepDisabled) {
+  background-color: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+}
+
+.stepBtn:active:not(.stepDisabled) {
+  transform: scale(0.9);
+}
+
+.stepDisabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.valueArea {
+  min-width: 56px;
+  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  outline: none;
+}
+
+.suffix {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

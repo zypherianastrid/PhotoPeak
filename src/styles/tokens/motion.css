@@ -1,0 +1,54 @@
+/* PhotoPeak Animation & Transition Tokens (smooth, unhurried deceleration) */
+
+:root {
+  --duration-instant: 160ms;
+  --duration-fast: 240ms;
+  --duration-normal: 300ms;
+  --duration-slow: 380ms;
+
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+
+  --transition-colors:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+
+  --transition-transform:
+    transform var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+
+  --transition-panel:
+    width var(--duration-slow) var(--ease-standard),
+    transform var(--duration-slow) var(--ease-standard),
+    opacity var(--duration-normal) var(--ease-standard);
+}
+
+[data-reduced-motion="true"] {
+  --duration-instant: 0ms;
+  --duration-fast: 0ms;
+  --duration-normal: 0ms;
+  --duration-slow: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms;
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}
+
+@keyframes photopeak-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

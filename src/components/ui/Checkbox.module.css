@@ -1,0 +1,58 @@
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.box {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-border-strong);
+  background-color: var(--color-bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--color-accent-fg);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-instant) var(--ease-standard);
+}
+
+.wrapper:hover:not(.disabled) .box {
+  border-color: var(--color-accent);
+}
+
+.wrapper:active:not(.disabled) .box {
+  transform: scale(0.92);
+}
+
+.checked {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.glyph {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    opacity var(--duration-instant) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.label {
+  color: var(--color-text-primary);
+}

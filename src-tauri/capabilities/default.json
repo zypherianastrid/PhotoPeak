@@ -1,0 +1,27 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal capability set for PhotoPeak main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized",
+    "core:window:allow-set-theme",
+    "core:window:allow-set-title",
+    "core:window:allow-set-fullscreen",
+    "dialog:default",
+    "fs:default",
+    "opener:default",
+    "clipboard-manager:default",
+    "store:default",
+    "window-state:default"
+  ]
+}

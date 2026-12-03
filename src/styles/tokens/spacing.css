@@ -1,0 +1,35 @@
+/* PhotoPeak Spacing, Radii, and Layout Dimension Tokens (4px scale) */
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 9999px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Exact shell & control dimensions from PhotoPeak UI-project */
+  --titlebar-height: 40px;
+  --window-control-width: 46px;
+  --sidebar-width: 220px;
+  --sidebar-collapsed-width: 60px;
+  --header-height-gallery: 72px;
+  --header-height-compact: 56px;
+  --control-height: 34px;
+  --nav-item-height: 36px;
+  --icon-size: 18px;
+  --icon-stroke: 1.5;
+
+  --mica-blur: blur(18px) saturate(135%);
+}

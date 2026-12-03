@@ -1,0 +1,42 @@
+[package]
+name = "photopeak"
+version = "0.1.0"
+description = "Fast, lightweight photo viewer and non-destructive photo editor for Windows"
+authors = ["PhotoPeak"]
+edition = "2021"
+
+[lib]
+name = "photopeak_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-store = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["sync", "rt-multi-thread"] }
+image = "0.25"
+fast_image_resize = { version = "5", features = ["image"] }
+rayon = "1"
+kamadak-exif = "0.6"
+walkdir = "2"
+notify = "8"
+rusqlite = { version = "0.33", features = ["bundled"] }
+trash = "5"
+sha2 = "0.10"
+chrono = "0.4"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+
+[dev-dependencies]
+tempfile = "3"

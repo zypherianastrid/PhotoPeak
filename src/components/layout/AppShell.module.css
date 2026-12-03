@@ -1,0 +1,242 @@
+.shell {
+  width: 100%;
+  height: 100%;
+  background-color: var(--color-bg-app);
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition:
+    background-color var(--duration-normal) var(--ease-standard),
+    color var(--duration-normal) var(--ease-standard);
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-4) var(--space-4) var(--space-2);
+  overflow-y: auto;
+}
+
+.mainGallery {
+  padding: 0 0 0 var(--space-2);
+  overflow: hidden;
+}
+
+.viewFade {
+  animation: photopeak-fade-in var(--duration-normal) var(--ease-standard);
+}
+
+.headerRow {
+  height: var(--header-height-gallery);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+}
+
+.pageTitle {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+  flex: 1;
+  margin: 0;
+}
+
+.surfaceCard {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  transition: var(--transition-colors);
+}
+
+.pillBar {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.primaryBtn {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-instant) var(--ease-standard);
+}
+
+.primaryBtn:hover {
+  background-color: var(--color-accent-hover);
+}
+
+.primaryBtn:active {
+  background-color: var(--color-accent-pressed);
+  transform: scale(0.98);
+}
+
+.heroCard {
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 720px;
+}
+
+.heroTitle {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.heroDesc {
+  color: var(--color-text-muted);
+  line-height: var(--line-height-relaxed);
+}
+
+.settingsWrap {
+  padding: var(--space-2) var(--space-8) var(--space-6);
+  max-width: 720px;
+}
+
+.settingsHeading {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-semibold);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  gap: var(--space-4);
+}
+
+.settingLabel {
+  font-weight: var(--font-weight-medium);
+}
+
+.settingHint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin-top: 2px;
+}
+
+.segmented {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.segmentOption {
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-instant) var(--ease-standard);
+}
+
+.segmentOption:hover {
+  color: var(--color-text-primary);
+}
+
+.segmentOption:active {
+  transform: scale(0.97);
+}
+
+.segmentOptionActive {
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.segmentOptionActive:hover {
+  color: var(--color-accent-fg);
+}
+
+.swatchList {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.swatch:hover {
+  transform: scale(1.1);
+}
+
+.swatch:active {
+  transform: scale(0.94);
+}
+
+.swatchActive {
+  box-shadow:
+    0 0 0 2px var(--color-bg-app),
+    0 0 0 4px var(--color-accent);
+}
+
+.switchTrack {
+  width: 40px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-track);
+  position: relative;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.switchTrackOn {
+  background-color: var(--color-accent);
+}
+
+.switchThumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-thumb-knob);
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.switchTrackOn .switchThumb {
+  transform: translateX(18px);
+  background-color: var(--color-accent-fg);
+}

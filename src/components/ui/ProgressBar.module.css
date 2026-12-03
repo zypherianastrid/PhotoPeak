@@ -1,0 +1,30 @@
+.track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg-track);
+  overflow: hidden;
+  position: relative;
+}
+
+.fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  transition: width var(--duration-normal) var(--ease-standard);
+}
+
+.indeterminate {
+  width: 38%;
+  position: absolute;
+  animation: pp-progress-indet 1.25s var(--ease-standard) infinite;
+}
+
+@keyframes pp-progress-indet {
+  0% {
+    left: -38%;
+  }
+  100% {
+    left: 100%;
+  }
+}

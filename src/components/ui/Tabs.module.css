@@ -1,0 +1,101 @@
+.tabsRoot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tabList {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  padding-bottom: 6px;
+}
+
+.tab {
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-instant) var(--ease-standard);
+}
+
+.tab:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-hover);
+}
+
+.tab:active {
+  transform: scale(0.97);
+}
+
+.tabActive {
+  background-color: var(--color-bg-elevated);
+  color: var(--color-accent);
+}
+
+.tabActive:hover {
+  background-color: var(--color-bg-elevated);
+  color: var(--color-accent);
+}
+
+.panel {
+  animation: pp-tab-in var(--duration-fast) var(--ease-standard);
+}
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  gap: 2px;
+}
+
+.segItem {
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-instant) var(--ease-standard);
+}
+
+.segItem:hover {
+  color: var(--color-text-primary);
+}
+
+.segItem:active {
+  transform: scale(0.97);
+}
+
+.segItemActive {
+  background-color: var(--color-accent);
+  color: var(--color-accent-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.segItemActive:hover {
+  color: var(--color-accent-fg);
+}
+
+@keyframes pp-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

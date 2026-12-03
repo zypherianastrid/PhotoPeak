@@ -1,0 +1,522 @@
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+} from "react";
+import { Button, ContextMenu, Icon, type MenuItemDef } from "../../components/ui";
+import { cx, onActivateKey } from "../../components/ui/utils/keyboard";
+import type { PhotoItem } from "../../lib/ipc/library";
+import { resolvePhotoThumbSrc } from "../../lib/ipc/libraryAdapter";
+import type { GridAspectRatio, GridDensity } from "../../stores/libraryStore";
+import {
+  buildVirtualLayout,
+  findStickyHeaderForScroll,
+  findTilesInBox,
+  findVisibleRowRange,
+  groupPhotosByDate,
+  type ScrubberStop,
+} from "./dateGrouping";
+import styles from "./VirtualizedDateGrid.module.css";
+
+interface VirtualizedDateGridProps {
+  photos: readonly PhotoItem[];
+  totalCount?: number;
+  selectedIds: readonly number[];
+  thumbSize: number;
+  density: GridDensity;
+  aspectRatio: GridAspectRatio;
+  scrollContainerRef: RefObject<HTMLDivElement | null>;
+  onSelectSingle: (photoId: number) => void;
+  onSelectToggle: (photoId: number) => void;
+  onSelectRange: (photoId: number) => void;
+  onSetSelectedIds: (ids: readonly number[]) => void;
+  onSelectAll: () => void;
+  onClearSelection: () => void;
+  onToggleFavorite: (photoId: number, next: boolean) => void;
+  onOpenPhoto?: (photo: PhotoItem) => void;
+  onRequestDeleteSelected: () => void;
+  onOpenInExplorer: (path: string) => void;
+  onScrubberSync?: (stops: readonly ScrubberStop[], activeGroupKey: string) => void;
+  onLoadMore?: () => void;
+}
+
+interface MarqueeBox {
+  startX: number;
+  startY: number;
+  curX: number;
+  curY: number;
+}
+
+export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
+  photos,
+  totalCount,
+  selectedIds,
+  thumbSize,
+  density,
+  aspectRatio,
+  scrollContainerRef,
+  onSelectSingle,
+  onSelectToggle,
+  onSelectRange,
+  onSetSelectedIds,
+  onSelectAll,
+  onClearSelection,
+  onToggleFavorite,
+  onOpenPhoto,
+  onRequestDeleteSelected,
+  onOpenInExplorer,
+  onScrubberSync,
+  onLoadMore,
+}: VirtualizedDateGridProps) {
+  const [viewportWidth, setViewportWidth] = useState(960);
+  const [viewportHeight, setViewportHeight] = useState(640);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [marquee, setMarquee] = useState<MarqueeBox | null>(null);
+  const [ctxPhoto, setCtxPhoto] = useState<PhotoItem | null>(null);
+  const [pressingPhotoId, setPressingPhotoId] = useState<number | null>(null);
+  const rafScrollRef = useRef<number | null>(null);
+  const pendingScrollTopRef = useRef(0);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressOriginRef = useRef<{ photoId: number; x: number; y: number } | null>(null);
+  const suppressClickPhotoIdRef = useRef<number | null>(null);
+  const lastSyncedScrubberRef = useRef<{
+    stops: readonly ScrubberStop[];
+    groupKey: string;
+  } | null>(null);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const gap = density === "compact" ? 2 : 6;
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressOriginRef.current = null;
+    setPressingPhotoId(null);
+  };
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const measure = () => {
+      setViewportWidth(el.clientWidth);
+      setViewportHeight(el.clientHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scrollContainerRef]);
+
+  useEffect(() => {
+    return () => {
+      if (rafScrollRef.current !== null) {
+        window.cancelAnimationFrame(rafScrollRef.current);
+      }
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
+  const groups = useMemo(() => groupPhotosByDate(photos), [photos]);
+  const layout = useMemo(
+    () => buildVirtualLayout(groups, viewportWidth - 4, thumbSize, gap, aspectRatio),
+    [groups, viewportWidth, thumbSize, gap, aspectRatio],
+  );
+
+  // Track active sticky header & visible rows using O(log N) binary search
+  const overscan = 280;
+  const minY = Math.max(0, scrollTop - overscan);
+  const maxY = scrollTop + viewportHeight + overscan;
+
+  const visibleRows = useMemo(
+    () => findVisibleRowRange(layout.rows, minY, maxY),
+    [layout.rows, minY, maxY],
+  );
+
+  const stickyGroup = useMemo(
+    () => findStickyHeaderForScroll(layout.rows, groups, scrollTop),
+    [layout.rows, scrollTop, groups],
+  );
+
+  useEffect(() => {
+    if (!stickyGroup) return;
+    const prev = lastSyncedScrubberRef.current;
+    if (prev && prev.groupKey === stickyGroup.groupKey && prev.stops === layout.scrubberStops) {
+      return;
+    }
+    lastSyncedScrubberRef.current = {
+      stops: layout.scrubberStops,
+      groupKey: stickyGroup.groupKey,
+    };
+    onScrubberSync?.(layout.scrubberStops, stickyGroup.groupKey);
+  }, [layout.scrubberStops, stickyGroup, onScrubberSync]);
+
+  const handleTilePointerDown = (e: PointerEvent<HTMLDivElement>, photo: PhotoItem) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-tile-control='true']")) return;
+
+    cancelLongPress();
+    longPressOriginRef.current = { photoId: photo.id, x: e.clientX, y: e.clientY };
+    setPressingPhotoId(photo.id);
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTimerRef.current = null;
+      longPressOriginRef.current = null;
+      setPressingPhotoId(null);
+      suppressClickPhotoIdRef.current = photo.id;
+      onSelectToggle(photo.id);
+    }, 420);
+  };
+
+  const handleTilePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const origin = longPressOriginRef.current;
+    if (!origin) return;
+    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 6) {
+      cancelLongPress();
+    }
+  };
+
+  const handleTileClick = (e: MouseEvent<HTMLDivElement>, photo: PhotoItem) => {
+    e.stopPropagation();
+    if (suppressClickPhotoIdRef.current === photo.id) {
+      suppressClickPhotoIdRef.current = null;
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) {
+      onSelectToggle(photo.id);
+    } else if (e.shiftKey) {
+      onSelectRange(photo.id);
+    } else if (selectedIds.length > 0) {
+      // Selection mode is already active (entered via long press): click toggles selection
+      onSelectToggle(photo.id);
+    } else {
+      // Normal single click opens photo directly in Viewer
+      onOpenPhoto?.(photo);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      onSelectAll();
+    } else if (e.key === "Escape") {
+      onClearSelection();
+    } else if (e.key === "Delete" && selectedIds.length > 0) {
+      e.preventDefault();
+      onRequestDeleteSelected();
+    }
+  };
+
+  const handleBgPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (
+      target.closest(
+        "[data-photo-tile='true'], [role='button'], [data-testid='collection-load-more-bar']",
+      )
+    ) {
+      return;
+    }
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const x = e.clientX - rect.left + container.scrollLeft;
+    const y = e.clientY - rect.top + container.scrollTop;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setMarquee({ startX: x, startY: y, curX: x, curY: y });
+    if (!e.ctrlKey && !e.shiftKey) {
+      onClearSelection();
+    }
+  };
+
+  const handleBgPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!marquee) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const curX = e.clientX - rect.left + container.scrollLeft;
+    const curY = e.clientY - rect.top + container.scrollTop;
+    setMarquee((m) => (m ? { ...m, curX, curY } : null));
+
+    const left = Math.min(marquee.startX, curX);
+    const right = Math.max(marquee.startX, curX);
+    const top = Math.min(marquee.startY, curY);
+    const bottom = Math.max(marquee.startY, curY);
+
+    if (right - left > 6 || bottom - top > 6) {
+      const hits = findTilesInBox(
+        layout.rows,
+        layout.tileWidth,
+        layout.tileHeight,
+        gap,
+        left,
+        right,
+        top,
+        bottom,
+      );
+      onSetSelectedIds(hits);
+    }
+  };
+
+  const handleBgPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (!marquee) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setMarquee(null);
+  };
+
+  const ctxMenuItems: MenuItemDef[] = useMemo(() => {
+    if (!ctxPhoto) return [];
+    return [
+      {
+        id: "open",
+        label: "Buka di Viewer",
+        icon: "eye",
+        onSelect: () => onOpenPhoto?.(ctxPhoto),
+      },
+      {
+        id: "fav",
+        label: ctxPhoto.isFavorite ? "Hapus dari Favorit" : "Tambahkan ke Favorit",
+        icon: "heart",
+        onSelect: () => onToggleFavorite(ctxPhoto.id, !ctxPhoto.isFavorite),
+      },
+      {
+        id: "explorer",
+        label: "Buka lokasi file",
+        icon: "folder",
+        onSelect: () => onOpenInExplorer(ctxPhoto.path),
+      },
+      { id: "sep", separator: true },
+      {
+        id: "delete",
+        label: "Hapus ke Recycle Bin",
+        icon: "trash",
+        danger: true,
+        onSelect: () => {
+          if (!selectedSet.has(ctxPhoto.id)) {
+            onSelectSingle(ctxPhoto.id);
+          }
+          onRequestDeleteSelected();
+        },
+      },
+    ];
+  }, [
+    ctxPhoto,
+    onOpenInExplorer,
+    onOpenPhoto,
+    onRequestDeleteSelected,
+    onSelectSingle,
+    onToggleFavorite,
+    selectedSet,
+  ]);
+
+  if (photos.length === 0) {
+    return (
+      <div className={styles.emptyState}>
+        <Icon name="grid" size={32} />
+        <div className={styles.groupTitle}>Belum ada foto yang cocok</div>
+        <div className={styles.groupCount}>
+          Tambahkan folder sumber atau ubah filter pencarian Anda.
+        </div>
+      </div>
+    );
+  }
+
+  const marqueeRect = marquee
+    ? {
+        left: Math.min(marquee.startX, marquee.curX),
+        top: Math.min(marquee.startY, marquee.curY),
+        width: Math.abs(marquee.curX - marquee.startX),
+        height: Math.abs(marquee.curY - marquee.startY),
+      }
+    : null;
+
+  return (
+    <ContextMenu items={ctxMenuItems} className={styles.container}>
+      <div
+        ref={scrollContainerRef}
+        tabIndex={0}
+        aria-label="Daftar foto"
+        data-testid="virtual-photo-grid"
+        className={styles.container}
+        onScroll={(e) => {
+          cancelLongPress();
+          pendingScrollTopRef.current = e.currentTarget.scrollTop;
+          if (rafScrollRef.current === null) {
+            rafScrollRef.current = window.requestAnimationFrame(() => {
+              rafScrollRef.current = null;
+              setScrollTop(pendingScrollTopRef.current);
+            });
+          }
+        }}
+        onKeyDown={handleKeyDown}
+        onPointerDown={handleBgPointerDown}
+        onPointerMove={handleBgPointerMove}
+        onPointerUp={handleBgPointerUp}
+      >
+        {stickyGroup ? (
+          <div className={styles.stickySlot}>
+            <div className={styles.stickyHeader} data-testid="sticky-date-header">
+              <span className={styles.groupTitle}>{stickyGroup.label}</span>
+              <span className={styles.groupCount}>{stickyGroup.count} foto</span>
+            </div>
+          </div>
+        ) : null}
+
+        <div className={styles.virtualCanvas} style={{ height: layout.totalHeight }}>
+          {visibleRows.map((row) => {
+            if (row.kind === "header") {
+              if (
+                stickyGroup &&
+                row.top <= scrollTop + 4 &&
+                row.groupKey === stickyGroup.groupKey
+              ) {
+                return null;
+              }
+              return (
+                <div
+                  key={row.key}
+                  className={styles.rowHeader}
+                  style={{ top: row.top, height: row.height }}
+                >
+                  <span className={styles.groupTitle}>{row.label}</span>
+                  <span className={styles.groupCount}>{row.count} foto</span>
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={row.key}
+                className={styles.rowGrid}
+                style={{ top: row.top, height: layout.tileHeight, gap }}
+              >
+                {row.items.map((photo) => {
+                  const selected = selectedSet.has(photo.id);
+                  const pressing = pressingPhotoId === photo.id;
+                  return (
+                    <div
+                      key={photo.id}
+                      role="option"
+                      tabIndex={0}
+                      aria-selected={selected}
+                      aria-label={photo.fileName}
+                      data-photo-tile="true"
+                      data-testid={`photo-tile-${photo.id}`}
+                      className={cx(
+                        styles.tile,
+                        selected && styles.tileSelected,
+                        pressing && styles.tilePressing,
+                      )}
+                      style={{ width: layout.tileWidth, height: layout.tileHeight }}
+                      onPointerDown={(e) => handleTilePointerDown(e, photo)}
+                      onPointerMove={handleTilePointerMove}
+                      onPointerUp={cancelLongPress}
+                      onPointerCancel={cancelLongPress}
+                      onPointerLeave={cancelLongPress}
+                      onClick={(e) => handleTileClick(e, photo)}
+                      onDoubleClick={() => {
+                        if (selectedIds.length === 0) onOpenPhoto?.(photo);
+                      }}
+                      onContextMenu={() => setCtxPhoto(photo)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          onOpenPhoto?.(photo);
+                        } else if (e.key === " ") {
+                          e.preventDefault();
+                          onSelectToggle(photo.id);
+                        }
+                      }}
+                    >
+                      <img
+                        src={resolvePhotoThumbSrc(photo)}
+                        alt={photo.fileName}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        className={styles.tileImg}
+                      />
+
+                      <div
+                        role="button"
+                        tabIndex={-1}
+                        aria-label="Pilih foto"
+                        data-tile-control="true"
+                        className={cx(
+                          styles.checkBadge,
+                          selected ? styles.checkBadgeVisible : styles.checkBadgeHover,
+                        )}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectToggle(photo.id);
+                        }}
+                        onKeyDown={onActivateKey(() => onSelectToggle(photo.id))}
+                      >
+                        {selected ? <Icon name="check" size={12} /> : null}
+                      </div>
+
+                      <div
+                        role="button"
+                        tabIndex={-1}
+                        aria-label={photo.isFavorite ? "Hapus favorit" : "Favoritkan"}
+                        data-tile-control="true"
+                        className={cx(styles.favPill, photo.isFavorite && styles.favPillActive)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleFavorite(photo.id, !photo.isFavorite);
+                        }}
+                        onKeyDown={onActivateKey(() =>
+                          onToggleFavorite(photo.id, !photo.isFavorite),
+                        )}
+                      >
+                        <Icon name={photo.isFavorite ? "heart-filled" : "heart"} size={14} />
+                      </div>
+
+                      <div className={styles.tileLabel}>{photo.fileName}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+
+          {marqueeRect && (marqueeRect.width > 4 || marqueeRect.height > 4) ? (
+            <div className={styles.marquee} style={marqueeRect} />
+          ) : null}
+        </div>
+
+        {typeof totalCount === "number" && totalCount > photos.length && onLoadMore ? (
+          <div
+            className={styles.loadMoreBar}
+            data-testid="collection-load-more-bar"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <span className={styles.loadMoreMeta} data-testid="collection-load-more-meta">
+              Menampilkan {photos.length} dari {totalCount} foto
+            </span>
+            <Button
+              variant="secondary"
+              icon="plus"
+              testId="collection-load-more-btn"
+              onClick={onLoadMore}
+            >
+              Tampilkan 100 foto lainnya
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </ContextMenu>
+  );
+});

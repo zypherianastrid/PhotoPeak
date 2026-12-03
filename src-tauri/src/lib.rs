@@ -1,0 +1,249 @@
+pub mod commands;
+pub mod error;
+pub mod imaging;
+pub mod library;
+pub mod metadata;
+pub mod protocol;
+pub mod state;
+pub mod theme;
+
+use std::path::Path;
+
+use library::db::LibraryDb;
+use library::watcher::{LibraryChangedKind, LibraryWatcher};
+use state::AppState;
+use tauri::{Emitter, Manager};
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let initial_args: Vec<String> = std::env::args().skip(1).collect();
+
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::all()
+                        .difference(tauri_plugin_window_state::StateFlags::VISIBLE),
+                )
+                .build(),
+        );
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+        let extra_args: Vec<String> = argv.into_iter().skip(1).collect();
+        if !extra_args.is_empty() {
+            let _ = app.emit("photopeak://open-args", extra_args);
+        }
+    }));
+
+    builder
+        .register_asynchronous_uri_scheme_protocol("photopeak", |ctx, request, responder| {
+            let app_handle = ctx.app_handle().clone();
+            let method = request.method().as_str().to_string();
+            let uri_path = request.uri().path().to_string();
+
+            tauri::async_runtime::spawn(async move {
+                if method.eq_ignore_ascii_case("OPTIONS") {
+                    if let Ok(resp) = tauri::http::Response::builder()
+                        .status(204)
+                        .header("Access-Control-Allow-Origin", "*")
+                        .header("Access-Control-Allow-Methods", "GET, OPTIONS")
+                        .header("Access-Control-Allow-Headers", "*")
+                        .body(Vec::new())
+                    {
+                        responder.respond(resp);
+                    }
+                    return;
+                }
+
+                let state = app_handle.state::<AppState>();
+                let db = state.db.clone();
+                let cache_dir = state.cache_dir.clone();
+                let is_thumb = uri_path.trim_start_matches('/').starts_with("thumb/");
+                // Bound concurrent cold thumbnail generation so scrolling thousands of photos stays lightweight.
+                let _permit = if is_thumb {
+                    state.thumb_semaphore.acquire().await.ok()
+                } else {
+                    None
+                };
+
+                let result = tokio::task::spawn_blocking(move || {
+                    protocol::resolve_protocol_response(&db, &cache_dir, &uri_path)
+                })
+                .await;
+
+                match result {
+                    Ok(Ok(payload)) => {
+                        if let Ok(resp) = tauri::http::Response::builder()
+                            .status(200)
+                            .header("Content-Type", payload.mime_type)
+                            .header("Cache-Control", "public, max-age=31536000")
+                            .header("Access-Control-Allow-Origin", "*")
+                            .header("Access-Control-Allow-Methods", "GET, OPTIONS")
+                            .body(payload.bytes)
+                        {
+                            responder.respond(resp);
+                        }
+                    }
+                    _ => {
+                        if let Ok(resp) = tauri::http::Response::builder()
+                            .status(404)
+                            .header("Content-Type", "text/plain")
+                            .header("Access-Control-Allow-Origin", "*")
+                            .body(b"Not found".to_vec())
+                        {
+                            responder.respond(resp);
+                        }
+                    }
+                }
+            });
+        })
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_local_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("photopeak"));
+            let db_path = data_dir.join("photopeak.db");
+            let cache_dir = data_dir.join("cache");
+
+            let db = LibraryDb::open(&db_path)?;
+            let app_state = AppState::new(initial_args, db.clone(), cache_dir.clone());
+
+            // Start real-time filesystem watcher for indexed library folders
+            let app_handle = app.handle().clone();
+            let db_watch = db.clone();
+            if let Ok(mut watcher) = LibraryWatcher::new(move |evt| {
+                let db_inner = db_watch.clone();
+                let handle = app_handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    let evt_clone = evt.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        for p in &evt_clone.paths {
+                            let path = Path::new(p);
+                            match evt_clone.kind {
+                                LibraryChangedKind::Removed => {
+                                    let _ = db_inner.remove_photo_by_path(path);
+                                }
+                                LibraryChangedKind::Created | LibraryChangedKind::Modified => {
+                                    if let Ok(Some(folder)) = db_inner.find_folder_for_path(path) {
+                                        if let Ok(meta) = metadata::extract_metadata(path) {
+                                            let _ =
+                                                db_inner.upsert_photo(folder.id, path, &meta, None);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    })
+                    .await;
+                    let _ = handle.emit("photopeak://library-changed", evt);
+                });
+            }) {
+                if let Ok(folders) = db.list_folders() {
+                    for f in folders {
+                        let _ = watcher.watch_with_mode(Path::new(&f.path), f.recursive);
+                    }
+                }
+                if let Ok(mut guard) = app_state.watcher.lock() {
+                    *guard = Some(watcher);
+                }
+            }
+
+            app.manage(app_state);
+            theme::spawn_windows_accent_watcher(app.handle().clone());
+
+            // Safety fallback: reveal window if WebView mount ever takes longer than expected
+            let safety_app = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(1800)).await;
+                if let Some(win) = safety_app.get_webview_window("main") {
+                    if !win.is_visible().unwrap_or(true) {
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                }
+            });
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_app_info,
+            commands::get_launch_args,
+            commands::get_windows_accent_color,
+            commands::reveal_main_window,
+            commands::library::add_library_folder,
+            commands::library::remove_library_folder,
+            commands::library::list_library_folders,
+            commands::library::scan_library,
+            commands::library::query_library_photos,
+            commands::library::get_photo_detail,
+            commands::library::toggle_favorite,
+            commands::library::set_photo_rating,
+            commands::library::set_photo_tags,
+            commands::library::list_albums,
+            commands::library::create_album,
+            commands::library::rename_album,
+            commands::library::delete_album,
+            commands::library::add_to_album,
+            commands::library::remove_from_album,
+            commands::library::get_cache_info,
+            commands::library::clear_cache,
+            commands::library::set_album_cover,
+            commands::library::delete_photos,
+            commands::library::rename_photo,
+            commands::library::batch_rename_photos,
+            commands::library::copy_photos_to_dir,
+            commands::library::move_photos_to_dir,
+            commands::library::open_in_explorer,
+            commands::library::save_viewer_transform,
+            commands::library::export_photo_copy,
+            commands::library::open_external_path,
+            commands::library::set_desktop_wallpaper,
+            commands::library::copy_image_to_clipboard,
+            commands::library::copy_rgba_to_clipboard,
+            commands::library::scan_all_pc_photos,
+            commands::library::cancel_pc_scan,
+            commands::imaging::auto_enhance_photo,
+            commands::imaging::auto_white_balance_photo,
+            commands::imaging::render_edited_photo,
+            commands::imaging::load_edit_sidecar,
+            commands::imaging::save_edit_sidecar,
+            commands::imaging::revert_photo_edits,
+            commands::imaging::batch_export_edited,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running PhotoPeak tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error::AppError;
+    use super::library::db::LibraryDb;
+    use super::state::AppState;
+
+    #[test]
+    fn app_error_serializes_with_code_and_message() {
+        let err = AppError::InvalidPath("missing.jpg".to_string());
+        let json = serde_json::to_value(&err).expect("AppError should serialize");
+        assert_eq!(json["code"], "INVALID_PATH");
+        assert_eq!(json["message"], "Invalid path: missing.jpg");
+    }
+
+    #[tokio::test]
+    async fn app_state_stores_initial_launch_args() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = LibraryDb::open(&dir.path().join("test.db")).expect("db");
+        let state = AppState::new(vec!["photo.jpg".to_string()], db, dir.path().join("cache"));
+        let args = state.launch_args.read().await;
+        assert_eq!(args.as_slice(), &["photo.jpg".to_string()]);
+    }
+}
