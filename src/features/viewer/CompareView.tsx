@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { Button, IconButton } from "../../components/ui";
 import { resolvePhotoFullSrc } from "../../lib/ipc/libraryAdapter";
 import { useLibraryStore } from "../../stores/libraryStore";
@@ -15,6 +15,17 @@ export function CompareView() {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeCompare();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closeCompare]);
 
   if (!comparePhotoIds) return null;
   const leftPhoto = photos.find((p) => p.id === comparePhotoIds[0]) ?? photos[0];

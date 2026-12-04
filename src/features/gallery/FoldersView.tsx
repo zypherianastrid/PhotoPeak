@@ -1,4 +1,4 @@
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "../../lib/ipc/dialog";
 import { Badge, Button, Icon, IconButton, TreeItem } from "../../components/ui";
 import type { PhotoItem } from "../../lib/ipc/library";
 import { libraryAdapter } from "../../lib/ipc/libraryAdapter";
@@ -88,16 +88,18 @@ export function FoldersView({ onOpenPhoto }: FoldersViewProps) {
           </div>
         </div>
       ) : (
-        <div className={styles.folderList} role="tree" aria-label="Pohon folder sumber">
+        <div className={styles.folderList} role="list" aria-label="Daftar folder sumber">
           {folders.map((folder) => (
-            <div key={folder.id} className={styles.folderRow}>
+            <div key={folder.id} role="listitem" className={styles.folderRow}>
               <div className={styles.folderInfoCol}>
-                <TreeItem
-                  label={folder.name}
-                  meta={`${folder.photoCount} foto`}
-                  testId={`folder-tree-item-${folder.id}`}
-                  onSelect={() => setSelectedFolderId(folder.id)}
-                />
+                <div role="tree" aria-label={folder.name}>
+                  <TreeItem
+                    label={folder.name}
+                    meta={`${folder.photoCount} foto`}
+                    testId={`folder-tree-item-${folder.id}`}
+                    onSelect={() => setSelectedFolderId(folder.id)}
+                  />
+                </div>
                 <div className={styles.folderPath}>{formatDisplayPath(folder.path)}</div>
               </div>
               <div className={styles.rowActions}>

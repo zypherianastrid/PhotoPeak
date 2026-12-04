@@ -70,14 +70,17 @@ export function AlbumsView({ onOpenPhoto }: AlbumsViewProps) {
             return (
               <div
                 key={album.id}
-                role="button"
-                tabIndex={0}
                 data-testid={`album-card-${album.id}`}
                 className={styles.albumCard}
-                onClick={() => setSelectedAlbumId(album.id)}
-                onKeyDown={onActivateKey(() => setSelectedAlbumId(album.id))}
               >
-                <div className={styles.albumCover}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Buka album ${album.name}`}
+                  className={styles.albumCover}
+                  onClick={() => setSelectedAlbumId(album.id)}
+                  onKeyDown={onActivateKey(() => setSelectedAlbumId(album.id))}
+                >
                   {coverPhoto && album.photoCount > 0 ? (
                     <img
                       src={resolvePhotoThumbSrc(coverPhoto)}
@@ -90,11 +93,17 @@ export function AlbumsView({ onOpenPhoto }: AlbumsViewProps) {
                   )}
                 </div>
                 <div className={styles.albumMeta}>
-                  <div>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${album.name}, ${album.photoCount} foto`}
+                    onClick={() => setSelectedAlbumId(album.id)}
+                    onKeyDown={onActivateKey(() => setSelectedAlbumId(album.id))}
+                  >
                     <div className={styles.albumName}>{album.name}</div>
                     <div className={styles.albumCount}>{album.photoCount} foto</div>
                   </div>
-                  <div className={styles.rowActions} onClick={(e) => e.stopPropagation()}>
+                  <div className={styles.rowActions}>
                     <IconButton
                       icon="pen"
                       size="sm"

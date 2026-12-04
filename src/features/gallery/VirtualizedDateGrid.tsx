@@ -346,6 +346,7 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
     <ContextMenu items={ctxMenuItems} className={styles.container}>
       <div
         ref={scrollContainerRef}
+        role="list"
         tabIndex={0}
         aria-label="Daftar foto"
         data-testid="virtual-photo-grid"
@@ -366,7 +367,7 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
         onPointerUp={handleBgPointerUp}
       >
         {stickyGroup ? (
-          <div className={styles.stickySlot}>
+          <div role="none" className={styles.stickySlot}>
             <div className={styles.stickyHeader} data-testid="sticky-date-header">
               <span className={styles.groupTitle}>{stickyGroup.label}</span>
               <span className={styles.groupCount}>{stickyGroup.count} foto</span>
@@ -374,7 +375,7 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
           </div>
         ) : null}
 
-        <div className={styles.virtualCanvas} style={{ height: layout.totalHeight }}>
+        <div role="none" className={styles.virtualCanvas} style={{ height: layout.totalHeight }}>
           {visibleRows.map((row) => {
             if (row.kind === "header") {
               if (
@@ -387,6 +388,7 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
               return (
                 <div
                   key={row.key}
+                  role="none"
                   className={styles.rowHeader}
                   style={{ top: row.top, height: row.height }}
                 >
@@ -399,6 +401,7 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
             return (
               <div
                 key={row.key}
+                role="none"
                 className={styles.rowGrid}
                 style={{ top: row.top, height: layout.tileHeight, gap }}
               >
@@ -408,46 +411,52 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
                   return (
                     <div
                       key={photo.id}
-                      role="option"
-                      tabIndex={0}
-                      aria-selected={selected}
-                      aria-label={photo.fileName}
-                      data-photo-tile="true"
-                      data-testid={`photo-tile-${photo.id}`}
-                      className={cx(
-                        styles.tile,
-                        selected && styles.tileSelected,
-                        pressing && styles.tilePressing,
-                      )}
+                      role="listitem"
+                      className={styles.tileWrap}
                       style={{ width: layout.tileWidth, height: layout.tileHeight }}
-                      onPointerDown={(e) => handleTilePointerDown(e, photo)}
-                      onPointerMove={handleTilePointerMove}
-                      onPointerUp={cancelLongPress}
-                      onPointerCancel={cancelLongPress}
-                      onPointerLeave={cancelLongPress}
-                      onClick={(e) => handleTileClick(e, photo)}
-                      onDoubleClick={() => {
-                        if (selectedIds.length === 0) onOpenPhoto?.(photo);
-                      }}
-                      onContextMenu={() => setCtxPhoto(photo)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          onOpenPhoto?.(photo);
-                        } else if (e.key === " ") {
-                          e.preventDefault();
-                          onSelectToggle(photo.id);
-                        }
-                      }}
                     >
-                      <img
-                        src={resolvePhotoThumbSrc(photo)}
-                        alt={photo.fileName}
-                        loading="lazy"
-                        decoding="async"
-                        draggable={false}
-                        className={styles.tileImg}
-                      />
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selected}
+                        aria-label={photo.fileName}
+                        data-photo-tile="true"
+                        data-testid={`photo-tile-${photo.id}`}
+                        className={cx(
+                          styles.tile,
+                          selected && styles.tileSelected,
+                          pressing && styles.tilePressing,
+                        )}
+                        onPointerDown={(e) => handleTilePointerDown(e, photo)}
+                        onPointerMove={handleTilePointerMove}
+                        onPointerUp={cancelLongPress}
+                        onPointerCancel={cancelLongPress}
+                        onPointerLeave={cancelLongPress}
+                        onClick={(e) => handleTileClick(e, photo)}
+                        onDoubleClick={() => {
+                          if (selectedIds.length === 0) onOpenPhoto?.(photo);
+                        }}
+                        onContextMenu={() => setCtxPhoto(photo)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            onOpenPhoto?.(photo);
+                          } else if (e.key === " ") {
+                            e.preventDefault();
+                            onSelectToggle(photo.id);
+                          }
+                        }}
+                      >
+                        <img
+                          src={resolvePhotoThumbSrc(photo)}
+                          alt={photo.fileName}
+                          loading="lazy"
+                          decoding="async"
+                          draggable={false}
+                          className={styles.tileImg}
+                        />
+                        <div className={styles.tileLabel}>{photo.fileName}</div>
+                      </div>
 
                       <div
                         role="button"
@@ -483,8 +492,6 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
                       >
                         <Icon name={photo.isFavorite ? "heart-filled" : "heart"} size={14} />
                       </div>
-
-                      <div className={styles.tileLabel}>{photo.fileName}</div>
                     </div>
                   );
                 })}

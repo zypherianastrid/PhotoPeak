@@ -170,12 +170,7 @@ export function Menu({
 
   return (
     <div ref={wrapRef} className={cx(styles.menuWrap, className)}>
-      <div
-        data-testid={triggerTestId}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={handleToggle}
-      >
+      <div data-testid={triggerTestId} onClick={handleToggle}>
         {trigger}
       </div>
       {open ? (

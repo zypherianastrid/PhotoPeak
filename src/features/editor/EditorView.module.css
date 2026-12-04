@@ -175,8 +175,8 @@
 
 .tabBtnActive {
   background-color: var(--color-bg-elevated);
-  color: var(--color-accent);
-  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .stubCard {

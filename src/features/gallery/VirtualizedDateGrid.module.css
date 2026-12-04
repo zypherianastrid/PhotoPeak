@@ -62,13 +62,19 @@
   contain: layout style;
 }
 
+.tileWrap {
+  position: relative;
+  flex: none;
+}
+
 .tile {
   position: relative;
+  width: 100%;
+  height: 100%;
   border-radius: var(--radius-lg);
   overflow: hidden;
   background-color: var(--color-bg-surface);
   cursor: pointer;
-  flex: none;
   contain: layout style paint;
   transition:
     transform var(--duration-fast) var(--ease-standard),
@@ -99,10 +105,13 @@
 
 .checkBadge {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 18px;
-  height: 18px;
+  top: 4px;
+  left: 4px;
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  box-sizing: border-box;
+  background-clip: content-box;
   border-radius: var(--radius-full);
   background-color: var(--color-accent);
   color: var(--color-accent-fg);
@@ -110,17 +119,15 @@
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transform: scale(0.75);
   transition:
     opacity var(--duration-fast) var(--ease-standard),
     transform var(--duration-fast) var(--ease-standard);
   cursor: pointer;
 }
 
-.tile:hover .checkBadgeHover,
+.tileWrap:hover .checkBadgeHover,
 .checkBadgeVisible {
   opacity: 1;
-  transform: scale(1);
 }
 
 .checkBadgeHover {
@@ -148,17 +155,15 @@
   align-items: center;
   justify-content: center;
   opacity: 0;
-  transform: scale(0.9);
   transition:
     opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard),
     background-color var(--duration-instant) var(--ease-standard);
+  cursor: pointer;
 }
 
-.tile:hover .favPill,
+.tileWrap:hover .favPill,
 .favPillActive {
   opacity: 1;
-  transform: scale(1);
 }
 
 .favPillActive {

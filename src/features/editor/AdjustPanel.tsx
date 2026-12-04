@@ -66,30 +66,28 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
       </div>
 
       <div>
-        <div
-          role="button"
-          tabIndex={0}
-          data-testid="adj-section-light"
-          className={cx(styles.sectionHeader, styles.sectionHeaderFirst)}
-          onClick={() => setOpenLight((o) => !o)}
-          onKeyDown={onActivateKey(() => setOpenLight((o) => !o))}
-        >
-          <span className={styles.sectionTitle}>Cahaya</span>
-          <div className={styles.sectionRight}>
-            <span
-              role="button"
-              tabIndex={0}
-              className={styles.resetLink}
-              onClick={(e) => {
-                e.stopPropagation();
-                resetSection("light");
-              }}
-              onKeyDown={onActivateKey(() => resetSection("light"))}
-            >
-              Atur ulang
-            </span>
+        <div className={cx(styles.sectionHeader, styles.sectionHeaderFirst)}>
+          <div
+            role="button"
+            tabIndex={0}
+            data-testid="adj-section-light"
+            aria-expanded={openLight}
+            style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, cursor: "pointer" }}
+            onClick={() => setOpenLight((o) => !o)}
+            onKeyDown={onActivateKey(() => setOpenLight((o) => !o))}
+          >
+            <span className={styles.sectionTitle}>Cahaya</span>
             <Icon name={openLight ? "chevron-up" : "chevron-down"} size={16} />
           </div>
+          <span
+            role="button"
+            tabIndex={0}
+            className={styles.resetLink}
+            onClick={() => resetSection("light")}
+            onKeyDown={onActivateKey(() => resetSection("light"))}
+          >
+            Atur ulang
+          </span>
         </div>
 
         {openLight ? (
@@ -171,30 +169,28 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
       </div>
 
       <div>
-        <div
-          role="button"
-          tabIndex={0}
-          data-testid="adj-section-color"
-          className={styles.sectionHeader}
-          onClick={() => setOpenColor((o) => !o)}
-          onKeyDown={onActivateKey(() => setOpenColor((o) => !o))}
-        >
-          <span className={styles.sectionTitle}>Warna</span>
-          <div className={styles.sectionRight}>
-            <span
-              role="button"
-              tabIndex={0}
-              className={styles.resetLink}
-              onClick={(e) => {
-                e.stopPropagation();
-                resetSection("color");
-              }}
-              onKeyDown={onActivateKey(() => resetSection("color"))}
-            >
-              Atur ulang
-            </span>
+        <div className={styles.sectionHeader}>
+          <div
+            role="button"
+            tabIndex={0}
+            data-testid="adj-section-color"
+            aria-expanded={openColor}
+            style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, cursor: "pointer" }}
+            onClick={() => setOpenColor((o) => !o)}
+            onKeyDown={onActivateKey(() => setOpenColor((o) => !o))}
+          >
+            <span className={styles.sectionTitle}>Warna</span>
             <Icon name={openColor ? "chevron-up" : "chevron-down"} size={16} />
           </div>
+          <span
+            role="button"
+            tabIndex={0}
+            className={styles.resetLink}
+            onClick={() => resetSection("color")}
+            onKeyDown={onActivateKey(() => resetSection("color"))}
+          >
+            Atur ulang
+          </span>
         </div>
 
         {openColor ? (
@@ -307,30 +303,28 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
       </div>
 
       <div>
-        <div
-          role="button"
-          tabIndex={0}
-          data-testid="adj-section-detail"
-          className={styles.sectionHeader}
-          onClick={() => setOpenDetail((o) => !o)}
-          onKeyDown={onActivateKey(() => setOpenDetail((o) => !o))}
-        >
-          <span className={styles.sectionTitle}>Detail</span>
-          <div className={styles.sectionRight}>
-            <span
-              role="button"
-              tabIndex={0}
-              className={styles.resetLink}
-              onClick={(e) => {
-                e.stopPropagation();
-                resetSection("detail");
-              }}
-              onKeyDown={onActivateKey(() => resetSection("detail"))}
-            >
-              Atur ulang
-            </span>
+        <div className={styles.sectionHeader}>
+          <div
+            role="button"
+            tabIndex={0}
+            data-testid="adj-section-detail"
+            aria-expanded={openDetail}
+            style={{ display: "flex", alignItems: "center", gap: 6, flex: 1, cursor: "pointer" }}
+            onClick={() => setOpenDetail((o) => !o)}
+            onKeyDown={onActivateKey(() => setOpenDetail((o) => !o))}
+          >
+            <span className={styles.sectionTitle}>Detail</span>
             <Icon name={openDetail ? "chevron-up" : "chevron-down"} size={16} />
           </div>
+          <span
+            role="button"
+            tabIndex={0}
+            className={styles.resetLink}
+            onClick={() => resetSection("detail")}
+            onKeyDown={onActivateKey(() => resetSection("detail"))}
+          >
+            Atur ulang
+          </span>
         </div>
 
         {openDetail ? (

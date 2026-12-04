@@ -108,10 +108,15 @@ pub fn run() {
             });
         })
         .setup(|app| {
-            let data_dir = app
-                .path()
-                .app_local_data_dir()
-                .unwrap_or_else(|_| std::env::temp_dir().join("photopeak"));
+            let data_dir = if commands::is_e2e_active() {
+                std::env::var("APP_E2E_DATA_DIR")
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|_| std::env::temp_dir().join("photopeak-e2e-data"))
+            } else {
+                app.path()
+                    .app_local_data_dir()
+                    .unwrap_or_else(|_| std::env::temp_dir().join("photopeak"))
+            };
             let db_path = data_dir.join("photopeak.db");
             let cache_dir = data_dir.join("cache");
 
@@ -179,6 +184,7 @@ pub fn run() {
             commands::get_app_info,
             commands::get_launch_args,
             commands::get_windows_accent_color,
+            commands::get_e2e_config,
             commands::reveal_main_window,
             commands::library::add_library_folder,
             commands::library::remove_library_folder,
@@ -245,5 +251,16 @@ mod tests {
         let state = AppState::new(vec!["photo.jpg".to_string()], db, dir.path().join("cache"));
         let args = state.launch_args.read().await;
         assert_eq!(args.as_slice(), &["photo.jpg".to_string()]);
+    }
+
+    #[test]
+    fn e2e_mode_is_disabled_by_default_and_never_compiled_in_prod() {
+        // When APP_E2E is not "1", is_e2e_active() must be false even in debug builds.
+        if std::env::var("APP_E2E").as_deref() != Ok("1") {
+            assert!(!super::commands::is_e2e_active());
+        }
+        // In release builds without the `e2e` feature, is_e2e_active() is statically false.
+        #[cfg(not(any(debug_assertions, feature = "e2e")))]
+        assert!(!super::commands::is_e2e_active());
     }
 }

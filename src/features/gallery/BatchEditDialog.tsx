@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "../../lib/ipc/dialog";
 import { Button, Dialog, SegmentedControl, Slider } from "../../components/ui";
 import { cx, onActivateKey } from "../../components/ui/utils/keyboard";
 import { batchExportEdited } from "../../lib/ipc/imaging";

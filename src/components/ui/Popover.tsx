@@ -67,7 +67,7 @@ export function Popover({
 
   return (
     <div ref={wrapRef} className={cx(styles.wrap, className)}>
-      <div data-testid={triggerTestId} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <div data-testid={triggerTestId} onClick={() => setOpen(!open)}>
         {trigger}
       </div>
       {open ? (

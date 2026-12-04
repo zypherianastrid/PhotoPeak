@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { open as openDialog } from "../../lib/ipc/dialog";
 import { PhotoPeakWordmark } from "../../components/icons/PhotoPeakLogo";
 import {
   Badge,
@@ -402,7 +402,7 @@ export function SettingsView() {
               <div className={styles.aboutCard}>
                 <PhotoPeakWordmark height={40} />
                 <div data-testid="settings-about-version">
-                  <strong>PhotoPeak v0.1.0</strong> · Windows x64 Desktop (Tauri 2 + Rust + React)
+                  <strong>PhotoPeak v0.1.1</strong> · Windows x64 Desktop (Tauri 2 + Rust + React)
                 </div>
                 <div className={styles.hint}>
                   Penampil & editor foto non-destruktif yang cepat, ringan, dengan cache thumbnail

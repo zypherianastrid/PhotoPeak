@@ -1,7 +1,7 @@
 {
   "name": "photopeak",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Fast, lightweight photo viewer and non-destructive photo editor for Windows",
   "type": "module",
   "scripts": {

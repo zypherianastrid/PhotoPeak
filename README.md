@@ -2,11 +2,11 @@
 
 **Modern, fast, and lightweight Photo Viewer & Non-Destructive Photo Editor for 64-bit Windows 10 & 11** built with **Tauri 2**, **Rust**, **React 19**, **TypeScript**, and **Zustand**.
 
-[![Version](https://img.shields.io/badge/version-0.1.0-2563eb.svg)](https://github.com/zypherianastrid/PhotoPeak/releases)
+[![Version](https://img.shields.io/badge/version-0.1.1-2563eb.svg)](https://github.com/zypherianastrid/PhotoPeak/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0ea5e9.svg)](https://github.com/zypherianastrid/PhotoPeak/releases)
 [![Stack](https://img.shields.io/badge/stack-Tauri%202%20%C2%B7%20Rust%20%C2%B7%20React%2019-16a34a.svg)](#tech-stack--architecture)
 
-> **Download Installer:** Grab [`PhotoPeak_0.1.0_x64-setup.exe`](https://github.com/zypherianastrid/PhotoPeak/releases/latest) (NSIS 64-bit Setup with PhotoPeak icon & automatic Windows image file associations) from **[GitHub Releases](https://github.com/zypherianastrid/PhotoPeak/releases)**.
+> **Download Installer:** Grab [`PhotoPeak_0.1.1_x64-setup.exe`](https://github.com/zypherianastrid/PhotoPeak/releases/latest) (NSIS 64-bit Setup with PhotoPeak icon & automatic Windows image file associations) from **[GitHub Releases](https://github.com/zypherianastrid/PhotoPeak/releases)**.
 
 ---
 
@@ -135,9 +135,13 @@ python tests/test_tahap14_viewer_floating_filter_sidebar.py
 ### Build Windows x64 Installer
 
 ```powershell
+# Using the helper batch script:
+.\build-installer.bat
+
+# Or directly via npm:
 npm run tauri build
 ```
 
 Outputs are generated under:
-- `src-tauri/target/release/bundle/nsis/PhotoPeak_0.1.0_x64-setup.exe` (NSIS Setup 64-bit)
-- `src-tauri/target/release/bundle/msi/PhotoPeak_0.1.0_x64_en-US.msi` (MSI 64-bit)
+- `src-tauri/target/release/bundle/nsis/PhotoPeak_0.1.1_x64-setup.exe` (NSIS Setup 64-bit)
+- `src-tauri/target/release/bundle/msi/PhotoPeak_0.1.1_x64_en-US.msi` (MSI 64-bit)
