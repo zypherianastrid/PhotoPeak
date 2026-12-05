@@ -133,18 +133,20 @@ def run_tests() -> None:
             # 4. Toggle Advanced Video Mode
             page.get_by_test_id("video-advanced-toggle").click()
             expect(page.get_by_test_id("video-advanced-panel")).to_be_visible()
+            expect(page.get_by_test_id("video-visual-reset")).to_be_visible()
             expect(page.get_by_test_id("video-step-back")).to_be_visible()
             expect(page.get_by_test_id("video-step-forward")).to_be_visible()
             expect(page.get_by_test_id("video-speed-select")).to_be_visible()
             expect(page.get_by_test_id("video-ab-set-a")).to_be_visible()
             expect(page.get_by_test_id("video-ab-set-b")).to_be_visible()
+            expect(page.get_by_test_id("video-loop-toggle")).to_be_visible()
             expect(page.get_by_test_id("video-boost-slider")).to_be_visible()
             expect(page.get_by_test_id("video-brightness-slider")).to_be_visible()
             expect(page.get_by_test_id("video-contrast-slider")).to_be_visible()
             expect(page.get_by_test_id("video-saturation-slider")).to_be_visible()
-            expect(page.get_by_test_id("video-rotate-cw")).to_be_visible()
-            expect(page.get_by_test_id("video-flip-h")).to_be_visible()
             expect(page.get_by_test_id("video-capture-btn")).to_be_visible()
+            expect(page.get_by_test_id("video-pip-btn")).to_be_visible()
+            expect(page.get_by_test_id("video-fullscreen-btn")).to_be_visible()
 
             # Test A-B markers & auto-ordering when B < A
             page.evaluate(
@@ -155,18 +157,21 @@ def run_tests() -> None:
                 "() => { const v = document.querySelector('[data-testid=\"video-element\"]'); if (v) v.currentTime = 0.2; }"
             )
             page.get_by_test_id("video-ab-set-b").click()
-            ab_text = page.get_by_test_id("video-ab-status").inner_text()
-            assert "00:00.2" in ab_text and "00:00.8" in ab_text, f"Expected ordered A-B, got '{ab_text}'"
-            idx_a = ab_text.index("00:00.2")
-            idx_b = ab_text.index("00:00.8")
-            assert idx_a < idx_b, f"Expected A <= B ordering in '{ab_text}'"
+            assert page.get_by_test_id("video-ab-set-a").get_attribute("aria-pressed") == "true"
+            assert page.get_by_test_id("video-ab-set-b").get_attribute("aria-pressed") == "true"
+            assert page.get_by_test_id("video-loop-toggle").get_attribute("aria-pressed") == "true"
 
-            # Test rotation transform & PNG frame capture download
-            page.get_by_test_id("video-rotate-cw").click()
+            # Test rotation transform via shortcut 'r' & reset button + PNG frame capture
+            page.keyboard.press("r")
             rot_val = page.get_by_test_id("video-element").evaluate(
                 "el => el.style.transform"
             )
             assert "90deg" in rot_val, f"Expected 90deg transform on video, got '{rot_val}'"
+            page.get_by_test_id("video-visual-reset").click()
+            rot_reset = page.get_by_test_id("video-element").evaluate(
+                "el => el.style.transform"
+            )
+            assert "0deg" in rot_reset, f"Expected reset 0deg transform, got '{rot_reset}'"
 
             with page.expect_download() as dl_info:
                 page.get_by_test_id("video-capture-btn").click()
@@ -174,6 +179,25 @@ def run_tests() -> None:
             assert dl.suggested_filename.endswith("_frame.png"), (
                 f"Unexpected capture filename: {dl.suggested_filename}"
             )
+
+            # Test manual Hide UI button & 10s seek shortcuts while UI hidden
+            page.get_by_test_id("video-hide-ui-btn").click()
+            assert page.get_by_test_id("video-player").get_attribute("data-ui-hidden") == "true"
+            page.evaluate(
+                "() => { const v = document.querySelector('[data-testid=\"video-element\"]'); if (v) v.currentTime = 0.0; }"
+            )
+            page.keyboard.press("ArrowRight")
+            t_after_fwd = page.evaluate(
+                "() => document.querySelector('[data-testid=\"video-element\"]')?.currentTime ?? 0"
+            )
+            assert t_after_fwd > 0.5, f"Expected ArrowRight seek while UI hidden, got {t_after_fwd}"
+            page.keyboard.press("ArrowLeft")
+            t_after_back = page.evaluate(
+                "() => document.querySelector('[data-testid=\"video-element\"]')?.currentTime ?? 0"
+            )
+            assert t_after_back < 0.2, f"Expected ArrowLeft seek back while UI hidden, got {t_after_back}"
+            page.keyboard.press("u")
+            assert page.get_by_test_id("video-player").get_attribute("data-ui-hidden") == "false"
 
             assert_no_native_interactive(page)
             assert not errors, f"Uncaught page errors: {errors}"

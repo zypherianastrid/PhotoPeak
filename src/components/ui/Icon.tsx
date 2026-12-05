@@ -56,7 +56,10 @@ export type IconName =
   | "repeat"
   | "camera"
   | "skip-back"
-  | "skip-forward";
+  | "skip-forward"
+  | "chevrons-left"
+  | "chevrons-right"
+  | "pip";
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   grid: (
@@ -200,6 +203,22 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   "skip-forward": (
     <>
       <path d="M14 4.5v9M4 4.5L10.5 9 4 13.5z" />
+    </>
+  ),
+  "chevrons-left": (
+    <>
+      <path d="M9.5 4.5L5 9l4.5 4.5M14 4.5L9.5 9 14 13.5" />
+    </>
+  ),
+  "chevrons-right": (
+    <>
+      <path d="M4 4.5L8.5 9 4 13.5M8.5 4.5L13 9l-4.5 4.5" />
+    </>
+  ),
+  pip: (
+    <>
+      <rect x="2" y="3" width="14" height="12" rx="2" />
+      <rect x="9" y="8" width="5.5" height="4.5" rx="1" fill="currentColor" stroke="none" />
     </>
   ),
 };

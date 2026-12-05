@@ -1,11 +1,21 @@
-; Windows 10/11 Open With & Default Apps capability registration for all PhotoPeak formats
+; Windows 10/11 File Associations, Default Handler & Open With capability registration for all MediaPeak formats
 
 !macro NSIS_HOOK_POSTINSTALL
-  WriteRegStr SHCTX "Software\PhotoPeak\Capabilities" "ApplicationName" "${PRODUCTNAME}"
-  WriteRegStr SHCTX "Software\PhotoPeak\Capabilities" "ApplicationDescription" "Fast, lightweight photo viewer and non-destructive photo editor for Windows."
-  WriteRegStr SHCTX "Software\RegisteredApplications" "PhotoPeak" "Software\PhotoPeak\Capabilities"
+  ; Remove legacy PhotoPeak registration if present
+  DeleteRegValue SHCTX "Software\RegisteredApplications" "PhotoPeak"
+  DeleteRegKey SHCTX "Software\PhotoPeak\Capabilities"
 
-  ${ForEach} $R0 0 17 + 1
+  ; Register MediaPeak ProgId & Open Command
+  WriteRegStr SHCTX "Software\Classes\MediaPeak Media" "" "MediaPeak Media File"
+  WriteRegStr SHCTX "Software\Classes\MediaPeak Media\DefaultIcon" "" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+  WriteRegStr SHCTX "Software\Classes\MediaPeak Media\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+
+  ; Register MediaPeak Capabilities for Windows Default Apps
+  WriteRegStr SHCTX "Software\MediaPeak\Capabilities" "ApplicationName" "${PRODUCTNAME}"
+  WriteRegStr SHCTX "Software\MediaPeak\Capabilities" "ApplicationDescription" "Fast photo & video viewer, advanced video player, and non-destructive photo editor for Windows."
+  WriteRegStr SHCTX "Software\RegisteredApplications" "MediaPeak" "Software\MediaPeak\Capabilities"
+
+  ${ForEach} $R0 0 32 + 1
     ${Switch} $R0
       ${Case} 0
         StrCpy $R1 ".jpg"
@@ -43,17 +53,54 @@
         StrCpy $R1 ".tga"
       ${Case} 17
         StrCpy $R1 ".qoi"
+      ${Case} 18
+        StrCpy $R1 ".mp4"
+      ${Case} 19
+        StrCpy $R1 ".m4v"
+      ${Case} 20
+        StrCpy $R1 ".webm"
+      ${Case} 21
+        StrCpy $R1 ".mkv"
+      ${Case} 22
+        StrCpy $R1 ".mov"
+      ${Case} 23
+        StrCpy $R1 ".avi"
+      ${Case} 24
+        StrCpy $R1 ".wmv"
+      ${Case} 25
+        StrCpy $R1 ".flv"
+      ${Case} 26
+        StrCpy $R1 ".ogv"
+      ${Case} 27
+        StrCpy $R1 ".3gp"
+      ${Case} 28
+        StrCpy $R1 ".ts"
+      ${Case} 29
+        StrCpy $R1 ".mts"
+      ${Case} 30
+        StrCpy $R1 ".m2ts"
+      ${Case} 31
+        StrCpy $R1 ".mpg"
+      ${Case} 32
+        StrCpy $R1 ".mpeg"
     ${EndSwitch}
-    WriteRegStr SHCTX "Software\PhotoPeak\Capabilities\FileAssociations" "$R1" "PhotoPeak Image"
-    WriteRegStr SHCTX "Software\Classes\$R1\OpenWithProgids" "PhotoPeak Image" ""
+    ; Set MediaPeak as default handler for this extension
+    WriteRegStr SHCTX "Software\Classes\$R1" "" "MediaPeak Media"
+    WriteRegStr SHCTX "Software\MediaPeak\Capabilities\FileAssociations" "$R1" "MediaPeak Media"
+    WriteRegStr SHCTX "Software\Classes\$R1\OpenWithProgids" "MediaPeak Media" ""
     WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\SupportedTypes" "$R1" ""
   ${Next}
 
   WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+
+  ; Notify Windows Shell to refresh file associations & icons immediately
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  DeleteRegValue SHCTX "Software\RegisteredApplications" "PhotoPeak"
-  DeleteRegKey SHCTX "Software\PhotoPeak\Capabilities"
+  DeleteRegValue SHCTX "Software\RegisteredApplications" "MediaPeak"
+  DeleteRegKey SHCTX "Software\MediaPeak\Capabilities"
+  DeleteRegKey SHCTX "Software\Classes\MediaPeak Media"
   DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)'
 !macroend

@@ -1,6 +1,6 @@
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Icon, IconButton, Select, Slider, ToggleButton } from "../../components/ui";
+import { Button, Icon, Slider } from "../../components/ui";
 import { cx, onActivateKey } from "../../components/ui/utils/keyboard";
 import { save as saveDialog } from "../../lib/ipc/dialog";
 import type { PhotoItem } from "../../lib/ipc/library";
@@ -78,9 +78,9 @@ export function VideoPlayer({
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [volume, setVolume] = useState(100);
   const [muted, setMuted] = useState(false);
   const [playbackRate, setPlaybackRate] = useState("1");
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [loopVideo, setLoopVideo] = useState(false);
 
   const [advancedMode, setAdvancedMode] = useState(false);
@@ -94,12 +94,37 @@ export function VideoPlayer({
   const [saturation, setSaturation] = useState(100);
   const [rotationDeg, setRotationDeg] = useState(0);
   const [flipH, setFlipH] = useState(false);
-  const [fillMode, setFillMode] = useState(false);
   const [codecError, setCodecError] = useState(false);
+  const [hideUiLocked, setHideUiLocked] = useState(false);
+  const [autoUiHidden, setAutoUiHidden] = useState(false);
+  const idleTimerRef = useRef<number | null>(null);
 
   const poster = makeVideoPosterDataUri(photo.extension);
+  const uiHidden = hideUiLocked || (playing && !advancedMode && !speedMenuOpen && autoUiHidden);
 
-  // Reset per-video state when switching items
+  const scheduleAutoHide = useCallback(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+    setAutoUiHidden(false);
+    if (playing && !advancedMode && !speedMenuOpen && !hideUiLocked) {
+      idleTimerRef.current = window.setTimeout(() => {
+        setAutoUiHidden(true);
+      }, 2500);
+    }
+  }, [advancedMode, hideUiLocked, playing, speedMenuOpen]);
+
+  useEffect(() => {
+    scheduleAutoHide();
+    return () => {
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current);
+        idleTimerRef.current = null;
+      }
+    };
+  }, [scheduleAutoHide]);
+
   useEffect(() => {
     setPlaying(false);
     setCurrentTime(0);
@@ -109,9 +134,9 @@ export function VideoPlayer({
     setAbEnd(null);
     setAbEnabled(false);
     setCodecError(false);
+    setSpeedMenuOpen(false);
   }, [photo.id]);
 
-  // Measure stage dimensions so 90/270deg rotated video fits without clipping
   useEffect(() => {
     const el = stageRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -125,7 +150,6 @@ export function VideoPlayer({
     return () => ro.disconnect();
   }, []);
 
-  // Frame-accurate A-B Loop enforcement via requestAnimationFrame
   useEffect(() => {
     if (!playing || !abEnabled || abStart === null || abEnd === null || abEnd <= abStart) {
       return;
@@ -147,7 +171,6 @@ export function VideoPlayer({
     return () => window.cancelAnimationFrame(rafId);
   }, [playing, abEnabled, abStart, abEnd]);
 
-  // Sync playback rate & loop to <video>
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -155,16 +178,16 @@ export function VideoPlayer({
     v.loop = loopVideo;
   }, [playbackRate, loopVideo]);
 
-  // Sync volume & Web Audio GainNode boost
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
     v.muted = muted;
-    v.volume = Math.min(1, Math.max(0, volume / 100));
     if (gainNodeRef.current) {
       gainNodeRef.current.gain.value = muted ? 0 : audioBoost / 100;
+    } else {
+      v.volume = Math.min(1, Math.max(0, audioBoost / 100));
     }
-  }, [volume, muted, audioBoost]);
+  }, [muted, audioBoost]);
 
   const ensureAudioBoostGraph = useCallback(() => {
     const v = videoRef.current;
@@ -241,6 +264,15 @@ export function VideoPlayer({
     },
     [abEnd, abStart],
   );
+
+  const handleResetVisualAudio = useCallback(() => {
+    setAudioBoost(100);
+    setBrightness(100);
+    setContrast(100);
+    setSaturation(100);
+    setRotationDeg(0);
+    setFlipH(false);
+  }, []);
 
   const handleCaptureFrame = useCallback(() => {
     const v = videoRef.current;
@@ -333,7 +365,6 @@ export function VideoPlayer({
     }
   }, [pushToast]);
 
-  // Keyboard controls for Video Mode
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -342,16 +373,27 @@ export function VideoPlayer({
 
       if (e.key === "Escape") {
         e.preventDefault();
-        onBack();
+        if (hideUiLocked) {
+          setHideUiLocked(false);
+        } else if (speedMenuOpen) {
+          setSpeedMenuOpen(false);
+        } else if (advancedMode) {
+          setAdvancedMode(false);
+        } else {
+          onBack();
+        }
+      } else if (e.key.toLowerCase() === "u") {
+        e.preventDefault();
+        setHideUiLocked((h) => !h);
       } else if (e.key === " " || e.key.toLowerCase() === "k") {
         e.preventDefault();
         togglePlay();
       } else if (e.key === "ArrowLeft" || e.key.toLowerCase() === "j") {
         e.preventDefault();
-        seekTo((videoRef.current?.currentTime ?? 0) - 5);
+        seekTo((videoRef.current?.currentTime ?? 0) - 10);
       } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "l") {
         e.preventDefault();
-        seekTo((videoRef.current?.currentTime ?? 0) + 5);
+        seekTo((videoRef.current?.currentTime ?? 0) + 10);
       } else if (e.key === ",") {
         e.preventDefault();
         stepFrame(-1);
@@ -364,6 +406,12 @@ export function VideoPlayer({
       } else if (e.key.toLowerCase() === "v") {
         e.preventDefault();
         setAdvancedMode((a) => !a);
+      } else if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        setRotationDeg((d) => (d + 90) % 360);
+      } else if (e.key.toLowerCase() === "h") {
+        e.preventDefault();
+        setFlipH((f) => !f);
       } else if (e.key === "[") {
         e.preventDefault();
         setAbPoint("a", videoRef.current?.currentTime ?? 0);
@@ -374,7 +422,16 @@ export function VideoPlayer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onBack, seekTo, setAbPoint, stepFrame, togglePlay]);
+  }, [
+    advancedMode,
+    hideUiLocked,
+    onBack,
+    seekTo,
+    setAbPoint,
+    speedMenuOpen,
+    stepFrame,
+    togglePlay,
+  ]);
 
   let rotatedScale = 1;
   if (rotationDeg % 180 !== 0 && stageSize.width > 0 && stageSize.height > 0) {
@@ -389,78 +446,12 @@ export function VideoPlayer({
   }
 
   return (
-    <div className={styles.playerRoot} data-testid="video-player">
-      <div className={styles.topBar}>
-        <div className={styles.topGroup}>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Kembali ke Koleksi"
-            data-testid="viewer-back-btn"
-            className={styles.metaPill}
-            style={{ cursor: "pointer", flexDirection: "row", alignItems: "center", gap: 6 }}
-            onClick={onBack}
-            onKeyDown={onActivateKey(onBack)}
-          >
-            <Icon name="chevron-left" size={16} />
-            <span className={styles.fileName}>Koleksi</span>
-          </div>
-
-          <div className={styles.metaPill}>
-            <div className={styles.fileName} data-testid="viewer-filename">
-              {photo.fileName}
-            </div>
-            <div className={styles.fileSub}>
-              {formatShortDate(photo.takenAt)} · {photo.extension.toUpperCase()} ·{" "}
-              {formatBytes(photo.sizeBytes)}
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.topGroup}>
-          <IconButton
-            icon="chevron-left"
-            ariaLabel="Media sebelumnya"
-            testId="video-prev-btn"
-            disabled={!canPrev}
-            onClick={() => onPrev?.()}
-          />
-          <IconButton
-            icon="chevron-right"
-            ariaLabel="Media berikutnya"
-            testId="video-next-btn"
-            disabled={!canNext}
-            onClick={() => onNext?.()}
-          />
-          {onToggleFavorite ? (
-            <IconButton
-              icon={photo.isFavorite ? "heart-filled" : "heart"}
-              active={photo.isFavorite}
-              ariaLabel="Favoritkan video"
-              testId="video-fav-btn"
-              onClick={onToggleFavorite}
-            />
-          ) : null}
-          {onToggleInfo ? (
-            <IconButton
-              icon="info"
-              active={infoOpen}
-              ariaLabel="Panel informasi"
-              testId="video-info-btn"
-              onClick={onToggleInfo}
-            />
-          ) : null}
-          <ToggleButton
-            icon="sliders"
-            pressed={advancedMode}
-            onPressedChange={setAdvancedMode}
-            testId="video-advanced-toggle"
-          >
-            Mode Video Lanjutan
-          </ToggleButton>
-        </div>
-      </div>
-
+    <div
+      className={cx(styles.playerRoot, uiHidden && styles.cursorHidden)}
+      data-testid="video-player"
+      data-ui-hidden={String(uiHidden)}
+      onMouseMove={scheduleAutoHide}
+    >
       <div ref={stageRef} className={styles.stage}>
         {codecError ? (
           <div className={styles.errorCard} data-testid="video-codec-fallback">
@@ -483,7 +474,7 @@ export function VideoPlayer({
             controls={false}
             playsInline
             preload="metadata"
-            className={cx(styles.videoEl, fillMode && styles.videoFill)}
+            className={styles.videoEl}
             style={{
               filter: `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`,
               transform: `rotate(${rotationDeg}deg) scale(${rotatedScale * (flipH ? -1 : 1)}, ${rotatedScale})`,
@@ -516,10 +507,109 @@ export function VideoPlayer({
             }}
           />
         )}
+        <div className={cx(styles.topScrim, styles.uiLayer, uiHidden && styles.uiHidden)} />
+        <div className={cx(styles.bottomScrim, styles.uiLayer, uiHidden && styles.uiHidden)} />
       </div>
 
-      <div className={styles.controlsDock}>
+      {/* Top Floating Bar */}
+      <div className={cx(styles.topBar, styles.uiLayer, uiHidden && styles.uiHidden)}>
+        <div className={styles.leftCapsule}>
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Kembali ke Koleksi"
+            data-testid="viewer-back-btn"
+            className={styles.backIconBtn}
+            onClick={onBack}
+            onKeyDown={onActivateKey(onBack)}
+          >
+            <Icon name="chevron-left" size={18} />
+          </div>
+          <div className={styles.metaText}>
+            <div className={styles.fileName} data-testid="viewer-filename">
+              {photo.fileName}
+            </div>
+            <div className={styles.fileSub}>
+              {formatShortDate(photo.takenAt)} · {photo.extension.toUpperCase()} ·{" "}
+              {formatBytes(photo.sizeBytes)}
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.rightCapsule}>
+          <div
+            role="button"
+            tabIndex={canPrev ? 0 : -1}
+            aria-label="Media sebelumnya"
+            aria-disabled={!canPrev}
+            data-testid="video-prev-btn"
+            className={cx(styles.dockBtn, !canPrev && styles.dockBtnDisabled)}
+            onClick={() => canPrev && onPrev?.()}
+            onKeyDown={onActivateKey(() => canPrev && onPrev?.(), !canPrev)}
+          >
+            <Icon name="chevron-left" size={16} />
+          </div>
+          <div
+            role="button"
+            tabIndex={canNext ? 0 : -1}
+            aria-label="Media berikutnya"
+            aria-disabled={!canNext}
+            data-testid="video-next-btn"
+            className={cx(styles.dockBtn, !canNext && styles.dockBtnDisabled)}
+            onClick={() => canNext && onNext?.()}
+            onKeyDown={onActivateKey(() => canNext && onNext?.(), !canNext)}
+          >
+            <Icon name="chevron-right" size={16} />
+          </div>
+          {onToggleFavorite ? (
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Favoritkan video"
+              aria-pressed={photo.isFavorite}
+              data-testid="video-fav-btn"
+              className={cx(styles.dockBtn, photo.isFavorite && styles.dockBtnActive)}
+              onClick={onToggleFavorite}
+              onKeyDown={onActivateKey(onToggleFavorite)}
+            >
+              <Icon name={photo.isFavorite ? "heart-filled" : "heart"} size={16} />
+            </div>
+          ) : null}
+          {onToggleInfo ? (
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Panel informasi"
+              aria-pressed={infoOpen}
+              data-testid="video-info-btn"
+              className={cx(styles.dockBtn, infoOpen && styles.dockBtnActive)}
+              onClick={onToggleInfo}
+              onKeyDown={onActivateKey(onToggleInfo)}
+            >
+              <Icon name="info" size={16} />
+            </div>
+          ) : null}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label={hideUiLocked ? "Tampilkan UI (U)" : "Sembunyikan UI (U)"}
+            aria-pressed={hideUiLocked}
+            data-testid="video-hide-ui-btn"
+            className={cx(styles.dockBtn, hideUiLocked && styles.dockBtnActive)}
+            onClick={() => setHideUiLocked((h) => !h)}
+            onKeyDown={onActivateKey(() => setHideUiLocked((h) => !h))}
+          >
+            <Icon name={hideUiLocked ? "eye" : "eye-off"} size={16} />
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Floating Seekbar + Pill Dock + Visual & Audio Card */}
+      <div className={cx(styles.bottomOverlay, styles.uiLayer, uiHidden && styles.uiHidden)}>
         <div className={styles.seekRow}>
+          <span className={styles.timecodeEdge} data-testid="video-timecode">
+            {formatTimecode(currentTime)}
+          </span>
           <div style={{ flex: 1 }}>
             <Slider
               ariaLabel="Posisi video"
@@ -531,157 +621,28 @@ export function VideoPlayer({
               onValueChange={seekTo}
             />
           </div>
-          <div className={styles.timecode} data-testid="video-timecode">
-            {formatTimecode(currentTime)} / {formatTimecode(duration)}
-          </div>
+          <span className={cx(styles.timecodeEdge, styles.timecodeEdgeRight)}>
+            {formatTimecode(duration)}
+          </span>
         </div>
 
-        <div className={styles.transportRow}>
-          <IconButton
-            icon={playing ? "pause" : "play"}
-            ariaLabel={playing ? "Jeda" : "Putar"}
-            testId="video-play-btn"
-            onClick={togglePlay}
-          />
-          <IconButton
-            icon="skip-back"
-            ariaLabel="Mundur 5 detik"
-            testId="video-skip-back"
-            onClick={() => seekTo(currentTime - 5)}
-          />
-          <IconButton
-            icon="skip-forward"
-            ariaLabel="Maju 5 detik"
-            testId="video-skip-forward"
-            onClick={() => seekTo(currentTime + 5)}
-          />
-
-          <div className={styles.volumeWrap}>
-            <IconButton
-              icon={muted || volume === 0 ? "volume-off" : "volume"}
-              ariaLabel={muted ? "Bunyikan" : "Bisukan"}
-              testId="video-mute-btn"
-              onClick={() => setMuted((m) => !m)}
-            />
-            <Slider
-              ariaLabel="Volume"
-              value={muted ? 0 : volume}
-              min={0}
-              max={100}
-              testId="video-volume-slider"
-              onValueChange={(val) => {
-                setMuted(false);
-                setVolume(val);
-              }}
-            />
-          </div>
-
-          <div className={styles.spacer} />
-
-          <Button
-            variant="ghost"
-            size="sm"
-            testId="video-pip-btn"
-            onClick={() => void handleTogglePiP()}
-          >
-            PiP
-          </Button>
-          <IconButton
-            icon={fullscreen ? "minimize" : "fullscreen"}
-            ariaLabel="Layar penuh"
-            testId="video-fullscreen-btn"
-            onClick={onToggleFullscreen}
-          />
-        </div>
-
-        {advancedMode ? (
-          <div className={styles.advancedPanel} data-testid="video-advanced-panel">
-            <div className={styles.advGroup}>
-              <div className={styles.advTitle}>Presisi & Kecepatan</div>
-              <div className={styles.advRow}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  testId="video-step-back"
-                  onClick={() => stepFrame(-1)}
-                >
-                  -1 Frame
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  testId="video-step-forward"
-                  onClick={() => stepFrame(1)}
-                >
-                  +1 Frame
-                </Button>
-                <Select<string>
-                  value={playbackRate}
-                  onValueChange={setPlaybackRate}
-                  ariaLabel="Kecepatan putar"
-                  triggerTestId="video-speed-select"
-                  options={[...SPEED_OPTIONS]}
-                />
-              </div>
-            </div>
-
-            <div className={styles.advGroup}>
-              <div className={styles.advTitle}>A–B Loop & Ulangi</div>
-              <div className={styles.advRow}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  testId="video-ab-set-a"
-                  onClick={() => setAbPoint("a", videoRef.current?.currentTime ?? currentTime)}
-                >
-                  Set A
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  testId="video-ab-set-b"
-                  onClick={() => setAbPoint("b", videoRef.current?.currentTime ?? currentTime)}
-                >
-                  Set B
-                </Button>
-                <ToggleButton
-                  icon="repeat"
-                  pressed={abEnabled}
-                  onPressedChange={setAbEnabled}
-                  testId="video-ab-toggle"
-                >
-                  A–B
-                </ToggleButton>
-                <ToggleButton
-                  icon="repeat"
-                  pressed={loopVideo}
-                  onPressedChange={setLoopVideo}
-                  testId="video-loop-toggle"
-                >
-                  Loop
-                </ToggleButton>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  testId="video-ab-clear"
-                  onClick={() => {
-                    setAbStart(null);
-                    setAbEnd(null);
-                    setAbEnabled(false);
-                  }}
+        <div className={styles.dockWrap}>
+          {advancedMode ? (
+            <div className={styles.visualAudioCard} data-testid="video-advanced-panel">
+              <div className={styles.cardHeader}>
+                <span className={styles.cardTitle}>Visual &amp; Audio</span>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Reset Visual & Audio"
+                  data-testid="video-visual-reset"
+                  className={styles.cardReset}
+                  onClick={handleResetVisualAudio}
+                  onKeyDown={onActivateKey(handleResetVisualAudio)}
                 >
                   Reset
-                </Button>
+                </div>
               </div>
-              <div className={styles.abStatus} data-testid="video-ab-status">
-                {abStart !== null || abEnd !== null
-                  ? `A–B: ${abStart !== null ? formatTimecode(abStart) : "--"} – ${abEnd !== null ? formatTimecode(abEnd) : "--"}`
-                  : "A–B: Nonaktif"}
-              </div>
-            </div>
-
-            <div className={styles.advGroup}>
-              <div className={styles.advTitle}>Audio Boost & Frame</div>
               <Slider
                 label="Audio Boost"
                 value={audioBoost}
@@ -695,21 +656,6 @@ export function VideoPlayer({
                   setAudioBoost(val);
                 }}
               />
-              <div className={styles.advRow}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="camera"
-                  testId="video-capture-btn"
-                  onClick={handleCaptureFrame}
-                >
-                  Tangkap Frame (PNG)
-                </Button>
-              </div>
-            </div>
-
-            <div className={styles.advGroup}>
-              <div className={styles.advTitle}>Visual & Transformasi</div>
               <Slider
                 label="Kecerahan"
                 value={brightness}
@@ -740,51 +686,238 @@ export function VideoPlayer({
                 testId="video-saturation-slider"
                 onValueChange={setSaturation}
               />
-              <div className={styles.advRow}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="rotate-cw"
-                  testId="video-rotate-cw"
-                  onClick={() => setRotationDeg((r) => (r + 90) % 360)}
-                >
-                  Putar 90°
-                </Button>
-                <Button
-                  variant={flipH ? "primary" : "secondary"}
-                  size="sm"
-                  icon="compare"
-                  testId="video-flip-h"
-                  onClick={() => setFlipH((f) => !f)}
-                >
-                  Balik H
-                </Button>
-                <Button
-                  variant={fillMode ? "primary" : "secondary"}
-                  size="sm"
-                  testId="video-fit-toggle"
-                  onClick={() => setFillMode((f) => !f)}
-                >
-                  {fillMode ? "Fill" : "Fit"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setBrightness(100);
-                    setContrast(100);
-                    setSaturation(100);
-                    setRotationDeg(0);
-                    setFlipH(false);
-                    setFillMode(false);
-                  }}
-                >
-                  Reset
-                </Button>
+            </div>
+          ) : null}
+
+          <div className={styles.dockPill}>
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={playing ? "Jeda" : "Putar"}
+              data-testid="video-play-btn"
+              className={styles.playCircleBtn}
+              onClick={togglePlay}
+              onKeyDown={onActivateKey(togglePlay)}
+            >
+              <Icon name={playing ? "pause" : "play"} size={16} />
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Mundur 5 detik"
+              data-testid="video-skip-back"
+              className={styles.dockBtn}
+              onClick={() => seekTo(currentTime - 5)}
+              onKeyDown={onActivateKey(() => seekTo(currentTime - 5))}
+            >
+              <Icon name="skip-back" size={16} />
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Maju 5 detik"
+              data-testid="video-skip-forward"
+              className={styles.dockBtn}
+              onClick={() => seekTo(currentTime + 5)}
+              onKeyDown={onActivateKey(() => seekTo(currentTime + 5))}
+            >
+              <Icon name="skip-forward" size={16} />
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label={muted ? "Bunyikan" : "Bisukan"}
+              aria-pressed={muted}
+              data-testid="video-mute-btn"
+              className={cx(styles.dockBtn, muted && styles.dockBtnActive)}
+              onClick={() => setMuted((m) => !m)}
+              onKeyDown={onActivateKey(() => setMuted((m) => !m))}
+            >
+              <Icon name={muted ? "volume-off" : "volume"} size={16} />
+            </div>
+
+            <div className={styles.dockDivider} />
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Mundur 1 frame"
+              data-testid="video-step-back"
+              className={styles.dockBtn}
+              onClick={() => stepFrame(-1)}
+              onKeyDown={onActivateKey(() => stepFrame(-1))}
+            >
+              <Icon name="chevrons-left" size={16} />
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Maju 1 frame"
+              data-testid="video-step-forward"
+              className={styles.dockBtn}
+              onClick={() => stepFrame(1)}
+              onKeyDown={onActivateKey(() => stepFrame(1))}
+            >
+              <Icon name="chevrons-right" size={16} />
+            </div>
+
+            <div style={{ position: "relative" }}>
+              {speedMenuOpen ? (
+                <div className={styles.speedPopover} data-testid="video-speed-popover">
+                  {SPEED_OPTIONS.map((opt) => (
+                    <div
+                      key={opt.value}
+                      role="button"
+                      tabIndex={0}
+                      className={cx(
+                        styles.speedItem,
+                        playbackRate === opt.value && styles.speedItemActive,
+                      )}
+                      onClick={() => {
+                        setPlaybackRate(opt.value);
+                        setSpeedMenuOpen(false);
+                      }}
+                      onKeyDown={onActivateKey(() => {
+                        setPlaybackRate(opt.value);
+                        setSpeedMenuOpen(false);
+                      })}
+                    >
+                      {opt.label}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label="Kecepatan putar"
+                data-testid="video-speed-select"
+                className={cx(styles.dockBtn, styles.speedBtn)}
+                onClick={() => setSpeedMenuOpen((o) => !o)}
+                onKeyDown={onActivateKey(() => setSpeedMenuOpen((o) => !o))}
+              >
+                {playbackRate}×
               </div>
             </div>
+
+            <div className={styles.dockDivider} />
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Tetapkan titik A"
+              aria-pressed={abStart !== null}
+              data-testid="video-ab-set-a"
+              className={cx(styles.dockBtn, abStart !== null && styles.dockBtnActive)}
+              onClick={() => setAbPoint("a", videoRef.current?.currentTime ?? currentTime)}
+              onKeyDown={onActivateKey(() =>
+                setAbPoint("a", videoRef.current?.currentTime ?? currentTime),
+              )}
+            >
+              A
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Tetapkan titik B"
+              aria-pressed={abEnd !== null}
+              data-testid="video-ab-set-b"
+              className={cx(styles.dockBtn, abEnd !== null && styles.dockBtnActive)}
+              onClick={() => setAbPoint("b", videoRef.current?.currentTime ?? currentTime)}
+              onKeyDown={onActivateKey(() =>
+                setAbPoint("b", videoRef.current?.currentTime ?? currentTime),
+              )}
+            >
+              B
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Ulangi video / A-B Loop"
+              aria-pressed={loopVideo || abEnabled}
+              data-testid="video-loop-toggle"
+              className={cx(styles.dockBtn, (loopVideo || abEnabled) && styles.dockBtnActive)}
+              onClick={() => {
+                if (abEnabled) {
+                  setAbStart(null);
+                  setAbEnd(null);
+                  setAbEnabled(false);
+                } else {
+                  setLoopVideo((l) => !l);
+                }
+              }}
+              onKeyDown={onActivateKey(() => {
+                if (abEnabled) {
+                  setAbStart(null);
+                  setAbEnd(null);
+                  setAbEnabled(false);
+                } else {
+                  setLoopVideo((l) => !l);
+                }
+              })}
+            >
+              <Icon name="repeat" size={16} />
+            </div>
+
+            <div className={styles.dockDivider} />
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Visual & Audio"
+              aria-pressed={advancedMode}
+              data-testid="video-advanced-toggle"
+              className={cx(styles.dockBtn, advancedMode && styles.dockBtnActive)}
+              onClick={() => setAdvancedMode((a) => !a)}
+              onKeyDown={onActivateKey(() => setAdvancedMode((a) => !a))}
+            >
+              <Icon name="sliders" size={16} />
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Tangkap Frame (PNG)"
+              data-testid="video-capture-btn"
+              className={styles.dockBtn}
+              onClick={handleCaptureFrame}
+              onKeyDown={onActivateKey(handleCaptureFrame)}
+            >
+              <Icon name="camera" size={16} />
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Picture in Picture"
+              data-testid="video-pip-btn"
+              className={styles.dockBtn}
+              onClick={() => void handleTogglePiP()}
+              onKeyDown={onActivateKey(() => void handleTogglePiP())}
+            >
+              <Icon name="pip" size={16} />
+            </div>
+
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Layar penuh"
+              aria-pressed={fullscreen}
+              data-testid="video-fullscreen-btn"
+              className={cx(styles.dockBtn, fullscreen && styles.dockBtnActive)}
+              onClick={onToggleFullscreen}
+              onKeyDown={onActivateKey(onToggleFullscreen)}
+            >
+              <Icon name={fullscreen ? "minimize" : "maximize"} size={16} />
+            </div>
           </div>
-        ) : null}
+        </div>
       </div>
     </div>
   );

@@ -90,6 +90,254 @@ pub fn decode_image_flex(path: &Path) -> AppResult<DynamicImage> {
     Ok(reader.decode()?)
 }
 
+#[cfg(target_os = "windows")]
+mod win_video_thumb {
+    use std::ffi::c_void;
+    use std::os::windows::ffi::OsStrExt;
+    use std::path::Path;
+
+    use image::{DynamicImage, RgbaImage};
+
+    #[repr(C)]
+    struct Guid {
+        data1: u32,
+        data2: u16,
+        data3: u16,
+        data4: [u8; 8],
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Size {
+        cx: i32,
+        cy: i32,
+    }
+
+    #[repr(C)]
+    struct Bitmap {
+        bm_type: i32,
+        bm_width: i32,
+        bm_height: i32,
+        bm_width_bytes: i32,
+        bm_planes: u16,
+        bm_bits_pixel: u16,
+        bm_bits: *mut c_void,
+    }
+
+    #[repr(C)]
+    struct BitmapInfoHeader {
+        bi_size: u32,
+        bi_width: i32,
+        bi_height: i32,
+        bi_planes: u16,
+        bi_bit_count: u16,
+        bi_compression: u32,
+        bi_size_image: u32,
+        bi_x_pels_per_meter: i32,
+        bi_y_pels_per_meter: i32,
+        bi_clr_used: u32,
+        bi_clr_important: u32,
+    }
+
+    #[repr(C)]
+    struct BitmapInfo {
+        bmi_header: BitmapInfoHeader,
+        bmi_colors: [u32; 1],
+    }
+
+    #[repr(C)]
+    struct IShellItemImageFactoryVtbl {
+        query_interface:
+            unsafe extern "system" fn(*mut c_void, *const Guid, *mut *mut c_void) -> i32,
+        add_ref: unsafe extern "system" fn(*mut c_void) -> u32,
+        release: unsafe extern "system" fn(*mut c_void) -> u32,
+        get_image: unsafe extern "system" fn(
+            *mut c_void,
+            Size,
+            u32,
+            *mut *mut c_void,
+        ) -> i32,
+    }
+
+    #[repr(C)]
+    struct IShellItemImageFactory {
+        vtbl: *const IShellItemImageFactoryVtbl,
+    }
+
+    #[link(name = "ole32")]
+    extern "system" {
+        fn CoInitializeEx(pv_reserved: *mut c_void, dw_co_init: u32) -> i32;
+        fn CoUninitialize();
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn SHCreateItemFromParsingName(
+            psz_path: *const u16,
+            pbc: *mut c_void,
+            riid: *const Guid,
+            ppv: *mut *mut c_void,
+        ) -> i32;
+    }
+
+    #[link(name = "gdi32")]
+    extern "system" {
+        fn GetObjectW(h: *mut c_void, c: i32, pv: *mut c_void) -> i32;
+        fn CreateCompatibleDC(hdc: *mut c_void) -> *mut c_void;
+        fn DeleteDC(hdc: *mut c_void) -> i32;
+        fn DeleteObject(ho: *mut c_void) -> i32;
+        fn GetDIBits(
+            hdc: *mut c_void,
+            hbm: *mut c_void,
+            start: u32,
+            c_lines: u32,
+            lpv_bits: *mut c_void,
+            lpbmi: *mut BitmapInfo,
+            usage: u32,
+        ) -> i32;
+    }
+
+    const IID_ISHELL_ITEM_IMAGE_FACTORY: Guid = Guid {
+        data1: 0xbcc1_8b79,
+        data2: 0xba16,
+        data3: 0x442f,
+        data4: [0x80, 0xc4, 0x8a, 0x59, 0xc3, 0x0c, 0x46, 0x3b],
+    };
+
+    pub fn extract_shell_thumbnail(path: &Path, max_edge: u32) -> Option<DynamicImage> {
+        let wide: Vec<u16> = path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let edge = (max_edge.clamp(64, 1024)) as i32;
+
+        // SAFETY: Win32 COM and GDI calls use stack-allocated structs and release all handles.
+        unsafe {
+            let co_hr = CoInitializeEx(std::ptr::null_mut(), 0x2);
+            let need_uninit = co_hr == 0 || co_hr == 1;
+
+            let mut factory_ptr: *mut c_void = std::ptr::null_mut();
+            let hr = SHCreateItemFromParsingName(
+                wide.as_ptr(),
+                std::ptr::null_mut(),
+                &IID_ISHELL_ITEM_IMAGE_FACTORY,
+                &mut factory_ptr,
+            );
+            if hr < 0 || factory_ptr.is_null() {
+                if need_uninit {
+                    CoUninitialize();
+                }
+                return None;
+            }
+
+            let factory = &*(factory_ptr as *const IShellItemImageFactory);
+            let mut hbm: *mut c_void = std::ptr::null_mut();
+            // SIIGBF_BIGGERSIZEOK (0x01) | SIIGBF_THUMBNAILONLY (0x08) = 0x09
+            let img_hr = ((*factory.vtbl).get_image)(
+                factory_ptr,
+                Size { cx: edge, cy: edge },
+                0x09,
+                &mut hbm,
+            );
+            ((*factory.vtbl).release)(factory_ptr);
+
+            if img_hr < 0 || hbm.is_null() {
+                if need_uninit {
+                    CoUninitialize();
+                }
+                return None;
+            }
+
+            let mut bmp: Bitmap = std::mem::zeroed();
+            let got = GetObjectW(
+                hbm,
+                std::mem::size_of::<Bitmap>() as i32,
+                (&mut bmp as *mut Bitmap).cast(),
+            );
+            if got == 0 || bmp.bm_width <= 0 || bmp.bm_height <= 0 {
+                DeleteObject(hbm);
+                if need_uninit {
+                    CoUninitialize();
+                }
+                return None;
+            }
+
+            let w = bmp.bm_width as u32;
+            let h = bmp.bm_height as u32;
+            let mut bmi = BitmapInfo {
+                bmi_header: BitmapInfoHeader {
+                    bi_size: std::mem::size_of::<BitmapInfoHeader>() as u32,
+                    bi_width: bmp.bm_width,
+                    bi_height: -bmp.bm_height,
+                    bi_planes: 1,
+                    bi_bit_count: 32,
+                    bi_compression: 0,
+                    bi_size_image: 0,
+                    bi_x_pels_per_meter: 0,
+                    bi_y_pels_per_meter: 0,
+                    bi_clr_used: 0,
+                    bi_clr_important: 0,
+                },
+                bmi_colors: [0],
+            };
+
+            let mut pixels = vec![0u8; (w as usize) * (h as usize) * 4];
+            let hdc = CreateCompatibleDC(std::ptr::null_mut());
+            let lines = if hdc.is_null() {
+                0
+            } else {
+                GetDIBits(
+                    hdc,
+                    hbm,
+                    0,
+                    h,
+                    pixels.as_mut_ptr().cast(),
+                    &mut bmi,
+                    0,
+                )
+            };
+            if !hdc.is_null() {
+                DeleteDC(hdc);
+            }
+            DeleteObject(hbm);
+            if need_uninit {
+                CoUninitialize();
+            }
+
+            if lines <= 0 {
+                return None;
+            }
+
+            for chunk in pixels.as_chunks_mut::<4>().0 {
+                chunk.swap(0, 2);
+                if chunk[3] == 0 {
+                    chunk[3] = 255;
+                }
+            }
+            RgbaImage::from_raw(w, h, pixels).map(DynamicImage::ImageRgba8)
+        }
+    }
+}
+
+fn extract_video_thumbnail(source_path: &Path, max_edge: u32) -> Option<DynamicImage> {
+    #[cfg(target_os = "windows")]
+    if let Some(img) = win_video_thumb::extract_shell_thumbnail(source_path, max_edge) {
+        return Some(img);
+    }
+
+    let output = std::process::Command::new("ffmpeg")
+        .args(["-y", "-ss", "00:00:01", "-i"])
+        .arg(source_path)
+        .args(["-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"])
+        .output()
+        .ok()?;
+    if !output.status.success() || output.stdout.is_empty() {
+        return None;
+    }
+    image::load_from_memory(&output.stdout).ok()
+}
+
 /// Returns an existing cached WebP thumbnail or generates one with SIMD fast_image_resize.
 pub fn get_or_create_thumbnail(
     source_path: &Path,
@@ -102,7 +350,7 @@ pub fn get_or_create_thumbnail(
         .and_then(|e| e.to_str())
         .map(|e| e.to_ascii_lowercase())
         .unwrap_or_default();
-    if ext == "svg" || is_supported_video(source_path) {
+    if ext == "svg" {
         return Ok(source_path.to_path_buf());
     }
 
@@ -113,6 +361,25 @@ pub fn get_or_create_thumbnail(
 
     if let Some(parent) = thumb_path.parent() {
         fs::create_dir_all(parent)?;
+    }
+
+    if is_supported_video(source_path) {
+        if let Some(frame_img) = extract_video_thumbnail(source_path, max_edge) {
+            let (w, h) = (frame_img.width().max(1), frame_img.height().max(1));
+            let resized = if w <= max_edge && h <= max_edge {
+                frame_img
+            } else {
+                let scale = f64::from(max_edge) / f64::from(w.max(h));
+                let dst_w = ((f64::from(w) * scale).round() as u32).max(1);
+                let dst_h = ((f64::from(h) * scale).round() as u32).max(1);
+                resize_with_fast_image_resize(&frame_img, dst_w, dst_h)?
+            };
+            let tmp_path = thumb_path.with_extension("webp.tmp");
+            resized.save_with_format(&tmp_path, ImageFormat::WebP)?;
+            fs::rename(&tmp_path, &thumb_path)?;
+            return Ok(thumb_path);
+        }
+        return Ok(source_path.to_path_buf());
     }
 
     let decoded = match decode_image_flex(source_path) {

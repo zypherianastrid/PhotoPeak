@@ -11,9 +11,11 @@ import {
 } from "react";
 import { Button, ContextMenu, Icon, type MenuItemDef } from "../../components/ui";
 import { cx, onActivateKey } from "../../components/ui/utils/keyboard";
+import { DEMO_VIDEO_DATA_URI } from "../../lib/ipc/demoVideo";
 import type { PhotoItem } from "../../lib/ipc/library";
+import { resolvePhotoFullSrc, resolvePhotoThumbSrc } from "../../lib/ipc/libraryAdapter";
 import { isVideoItem } from "../../lib/ipc/mediaTypes";
-import { resolvePhotoThumbSrc } from "../../lib/ipc/libraryAdapter";
+import { isTauriRuntime } from "../../lib/ipc/window";
 import type { GridAspectRatio, GridDensity } from "../../stores/libraryStore";
 import {
   buildVirtualLayout,
@@ -79,6 +81,7 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
   const [viewportHeight, setViewportHeight] = useState(640);
   const [scrollTop, setScrollTop] = useState(0);
   const [marquee, setMarquee] = useState<MarqueeBox | null>(null);
+  const [videoThumbFallbackIds, setVideoThumbFallbackIds] = useState<Record<number, true>>({});
   const [ctxPhoto, setCtxPhoto] = useState<PhotoItem | null>(null);
   const [pressingPhotoId, setPressingPhotoId] = useState<number | null>(null);
   const rafScrollRef = useRef<number | null>(null);
@@ -448,14 +451,36 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
                           }
                         }}
                       >
-                        <img
-                          src={resolvePhotoThumbSrc(photo)}
-                          alt={photo.fileName}
-                          loading="lazy"
-                          decoding="async"
-                          draggable={false}
-                          className={styles.tileImg}
-                        />
+                        {isVideoItem(photo) &&
+                        (!isTauriRuntime() || videoThumbFallbackIds[photo.id]) ? (
+                          <video
+                            src={
+                              isTauriRuntime()
+                                ? `${resolvePhotoFullSrc(photo)}#t=0.35`
+                                : `${DEMO_VIDEO_DATA_URI}#t=0.35`
+                            }
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className={styles.tileImg}
+                          />
+                        ) : (
+                          <img
+                            src={resolvePhotoThumbSrc(photo)}
+                            alt={photo.fileName}
+                            loading="lazy"
+                            decoding="async"
+                            draggable={false}
+                            className={styles.tileImg}
+                            onError={() => {
+                              if (isVideoItem(photo)) {
+                                setVideoThumbFallbackIds((prev) =>
+                                  prev[photo.id] ? prev : { ...prev, [photo.id]: true },
+                                );
+                              }
+                            }}
+                          />
+                        )}
                         {isVideoItem(photo) ? (
                           <div
                             className={styles.videoBadge}

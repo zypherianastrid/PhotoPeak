@@ -303,6 +303,7 @@ export function ViewerView({ onEnterEditor }: ViewerViewProps) {
   // Keyboard shortcuts (Section 6.5 — wired to Settings)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (activePhoto && isVideoItem(activePhoto)) return;
       const target = e.target as HTMLElement | null;
       if (target?.isContentEditable) return;
       if (document.querySelector('[role="dialog"], [role="menu"], [role="listbox"]')) return;

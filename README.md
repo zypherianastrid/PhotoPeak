@@ -141,7 +141,8 @@ Scan the entire PC or manage individual folders, switch Light / Dark / System th
 | Viewer | `E` | Enter Photo Editor |
 | Viewer | `Space` / `F` | Slideshow / Fullscreen |
 | Video Player | `Space` / `K` | Play / Pause video |
-| Video Player | `J` / `L` or `←` / `→` | Seek -5s / +5s |
+| Video Player | `J` / `L` or `←` / `→` | Seek -10s / +10s (works even when UI is hidden) |
+| Video Player | `U` | Hide / Show Video Player UI |
 | Video Player | `,` / `.` | Step backward / forward 1 frame |
 | Video Player | `M` / `V` | Mute / Toggle Mode Video Lanjutan |
 | Video Player | `[` / `]` | Set A–B Loop Start / End |

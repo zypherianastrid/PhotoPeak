@@ -1,165 +1,373 @@
 .playerRoot {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
-  background-color: #0b0d11;
-  color: #f3f5f8;
-  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #090b10;
+  color: #f8fafc;
+  overflow: hidden;
   user-select: none;
 }
 
-.topBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  background: linear-gradient(rgba(11, 13, 17, 0.9), transparent);
-  z-index: 4;
+.cursorHidden {
+  cursor: none;
 }
 
-.topGroup {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.uiLayer {
+  transition: opacity 220ms ease;
 }
 
-.metaPill {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 12px;
-  border-radius: var(--radius-lg);
-  background-color: rgba(22, 25, 32, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.fileName {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: #ffffff;
-}
-
-.fileSub {
-  font-size: var(--font-size-xs);
-  color: rgba(255, 255, 255, 0.65);
+.uiHidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  position: relative;
-  padding: 8px 16px;
+  background: #05070b;
 }
 
 .videoEl {
   max-width: 100%;
   max-height: 100%;
-  width: auto;
-  height: auto;
-  border-radius: var(--radius-md);
-  background-color: #000000;
-  transition: transform 0.16s ease;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition:
+    transform 160ms ease,
+    filter 80ms linear;
 }
 
 .videoFill {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
 }
 
-.errorCard {
-  padding: 24px;
-  border-radius: var(--radius-lg);
-  background-color: rgba(22, 25, 32, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  text-align: center;
-  max-width: 420px;
-}
-
-.controlsDock {
-  padding: 10px 16px 14px;
-  background: linear-gradient(transparent, rgba(11, 13, 17, 0.96) 28%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.topScrim {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  background: linear-gradient(180deg, rgba(8, 10, 16, 0.56) 0%, transparent 100%);
+  pointer-events: none;
   z-index: 4;
 }
 
-.seekRow {
+.bottomScrim {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 180px;
+  background: linear-gradient(
+    0deg,
+    rgba(8, 10, 16, 0.72) 0%,
+    rgba(8, 10, 16, 0.25) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 4;
+}
+
+.topBar {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 20px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  z-index: 12;
+  pointer-events: none;
 }
 
-.timecode {
-  min-width: 128px;
-  text-align: right;
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.transportRow {
-  display: flex;
+.leftCapsule {
+  pointer-events: auto;
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.volumeWrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 140px;
-}
-
-.spacer {
-  flex: 1;
-}
-
-.advancedPanel {
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  background-color: rgba(20, 23, 30, 0.94);
+  gap: 10px;
+  padding: 8px 16px 8px 10px;
+  border-radius: 16px;
+  background: rgba(24, 28, 38, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px 18px;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  max-width: min(520px, 60vw);
 }
 
-.advGroup {
+.backIconBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #f8fafc;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease;
+}
+
+.backIconBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.metaText {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  min-width: 0;
 }
 
-.advTitle {
-  font-size: var(--font-size-xs);
+.fileName {
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.65);
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.advRow {
+.fileSub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rightCapsule {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(24, 28, 38, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.bottomOverlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 28px;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.seekRow {
+  width: 100%;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 14px;
+  pointer-events: auto;
 }
 
-.abStatus {
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
+.timecodeEdge {
   font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  min-width: 48px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+
+.timecodeEdgeRight {
+  text-align: right;
+}
+
+.dockWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.dockPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(24, 28, 38, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.playCircleBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111827;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-right: 4px;
+  transition:
+    transform 120ms ease,
+    background-color 120ms ease;
+}
+
+.playCircleBtn:hover {
+  background: #ffffff;
+  transform: scale(1.04);
+}
+
+.dockBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.dockBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.dockBtnActive {
+  background: rgba(96, 165, 250, 0.24);
+  color: #93c5fd;
+}
+
+.dockBtnDisabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.speedBtn {
+  width: auto;
+  min-width: 36px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dockDivider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 4px;
+}
+
+.speedPopover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  min-width: 82px;
+  border-radius: 12px;
+  background: rgba(24, 28, 38, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  z-index: 25;
+}
+
+.speedItem {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  text-align: center;
+}
+
+.speedItem:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.speedItemActive {
+  background: rgba(96, 165, 250, 0.25);
+  color: #93c5fd;
+}
+
+.visualAudioCard {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+  width: 288px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(24, 28, 38, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 22;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.cardTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.cardReset {
+  font-size: 12px;
+  font-weight: 500;
+  color: #60a5fa;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.cardReset:hover {
+  background: rgba(96, 165, 250, 0.15);
+}
+
+.errorCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 32px;
+  border-radius: 16px;
+  background: rgba(24, 28, 38, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+  max-width: 420px;
+  z-index: 10;
 }
