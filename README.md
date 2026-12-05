@@ -64,6 +64,12 @@
 
 ## Visual Showcase
 
+### Video Player & Mode Video Lanjutan
+
+Frameless video stage supporting 15 video extensions with HTTP `206` range streaming, Prev/Next navigation, Favorite & Info panel, and **Mode Video Lanjutan** (`V`) featuring frame-by-frame stepping, `0.25×–4×` playback speed, `requestAnimationFrame` A–B Loop, Web Audio `GainNode` Audio Boost (`200%`), brightness/contrast/saturation filters, stage-aware rotation/flip, and PNG frame capture.
+
+![MediaPeak Video Player & Mode Video Lanjutan](docs/screenshots/10-video-player-advanced.png)
+
 ### Image Viewer (Light & Dark Mode)
 
 Minimalist fullscreen canvas with 3 floating capsule cards, a standalone **Edit** pill button, compact zoom control (`- XX% +`), center filmstrip dock, and borderless transparent rendering for PNG/SVG/WebP assets. Zooming in automatically hides all floating controls; zooming out immediately brings them back.
