@@ -1,0 +1,196 @@
+"""E2E Playwright verification for MediaPeak Rebrand, Video Extensions & Advanced Video Mode."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import Page, expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE_URL = "http://127.0.0.1:1420"
+
+
+def wait_for_server(url: str, timeout_s: float = 20.0) -> None:
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=1.5) as resp:
+                if resp.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.25)
+    raise TimeoutError(f"Vite dev server did not respond at {url} within {timeout_s}s")
+
+
+def start_vite() -> subprocess.Popen[bytes]:
+    npm_cmd = "npm.cmd" if os.name == "nt" else "npm"
+    return subprocess.Popen(
+        [npm_cmd, "run", "dev"],
+        cwd=str(ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+
+
+def assert_no_native_interactive(page: Page) -> None:
+    forbidden = page.locator(
+        "button, input, select, textarea, option, dialog, details, progress"
+    )
+    assert forbidden.count() == 0, f"Found forbidden native elements: {forbidden.count()}"
+
+
+def run_tests() -> None:
+    proc = start_vite()
+    try:
+        wait_for_server(BASE_URL)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+            page = context.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda err: errors.append(str(err)))
+
+            page.goto(BASE_URL, wait_until="networkidle")
+
+            # 1. Rebrand checks
+            assert page.title() == "MediaPeak", f"Expected title 'MediaPeak', got '{page.title()}'"
+            titlebar_text = page.get_by_test_id("titlebar").inner_text()
+            assert "MediaPeak" in titlebar_text and "PhotoPeak" not in titlebar_text, (
+                f"Unexpected titlebar text: {titlebar_text}"
+            )
+
+            # 2. Gallery media type filter & video items
+            expect(page.get_by_test_id("media-filter-all")).to_be_visible()
+            expect(page.get_by_test_id("media-filter-photo")).to_be_visible()
+            expect(page.get_by_test_id("media-filter-video")).to_be_visible()
+
+            page.get_by_test_id("media-filter-video").click()
+            video_badges = page.locator("[data-testid^='video-badge-']")
+            expect(video_badges.first).to_be_visible()
+
+            # 3. Open video item -> VideoPlayer mounts with zero native controls
+            page.locator("[data-testid^='photo-tile-']").first.click()
+            expect(page.get_by_test_id("viewer-view")).to_be_visible()
+            expect(page.get_by_test_id("video-player")).to_be_visible()
+
+            has_native_controls = page.evaluate(
+                "() => Boolean(document.querySelector('[data-testid=\"video-element\"]')?.controls)"
+            )
+            assert not has_native_controls, "Native <video controls> must be disabled"
+
+            expect(page.get_by_test_id("video-play-btn")).to_be_visible()
+            expect(page.get_by_test_id("video-mute-btn")).to_be_visible()
+            expect(page.get_by_test_id("video-seek-slider")).to_be_visible()
+            expect(page.get_by_test_id("video-timecode")).to_be_visible()
+
+            # 3b. Verify real video metadata loaded in browser demo mode
+            page.wait_for_function(
+                "() => { const v = document.querySelector('[data-testid=\"video-element\"]'); return Boolean(v && Number.isFinite(v.duration) && v.duration > 0.5 && v.videoWidth === 160); }",
+                timeout=10000,
+            )
+
+            # 3c. Verify play/pause toggle works on real video
+            page.get_by_test_id("video-play-btn").click()
+            page.wait_for_function(
+                "() => !document.querySelector('[data-testid=\"video-element\"]')?.paused",
+                timeout=5000,
+            )
+            page.get_by_test_id("video-play-btn").click()
+            page.wait_for_function(
+                "() => Boolean(document.querySelector('[data-testid=\"video-element\"]')?.paused)",
+                timeout=5000,
+            )
+
+            # 3d. Verify Favorite, Info Panel, and Prev/Next navigation in VideoPlayer
+            fav_btn = page.get_by_test_id("video-fav-btn")
+            expect(fav_btn).to_be_visible()
+            fav_cls_before = fav_btn.get_attribute("class") or ""
+            fav_btn.click()
+            page.wait_for_function(
+                "(before) => (document.querySelector('[data-testid=\"video-fav-btn\"]')?.getAttribute('class') || '') !== before",
+                arg=fav_cls_before,
+                timeout=5000,
+            )
+
+            page.get_by_test_id("video-info-btn").click()
+            expect(page.get_by_test_id("viewer-info-panel")).to_be_visible()
+            page.get_by_test_id("video-info-btn").click()
+
+            first_name = page.get_by_test_id("viewer-filename").inner_text()
+            expect(page.get_by_test_id("video-next-btn")).to_be_visible()
+            page.get_by_test_id("video-next-btn").click()
+            second_name = page.get_by_test_id("viewer-filename").inner_text()
+            assert second_name != first_name, f"Expected next video, still on {first_name}"
+            page.get_by_test_id("video-prev-btn").click()
+            assert page.get_by_test_id("viewer-filename").inner_text() == first_name
+
+            # 4. Toggle Advanced Video Mode
+            page.get_by_test_id("video-advanced-toggle").click()
+            expect(page.get_by_test_id("video-advanced-panel")).to_be_visible()
+            expect(page.get_by_test_id("video-step-back")).to_be_visible()
+            expect(page.get_by_test_id("video-step-forward")).to_be_visible()
+            expect(page.get_by_test_id("video-speed-select")).to_be_visible()
+            expect(page.get_by_test_id("video-ab-set-a")).to_be_visible()
+            expect(page.get_by_test_id("video-ab-set-b")).to_be_visible()
+            expect(page.get_by_test_id("video-boost-slider")).to_be_visible()
+            expect(page.get_by_test_id("video-brightness-slider")).to_be_visible()
+            expect(page.get_by_test_id("video-contrast-slider")).to_be_visible()
+            expect(page.get_by_test_id("video-saturation-slider")).to_be_visible()
+            expect(page.get_by_test_id("video-rotate-cw")).to_be_visible()
+            expect(page.get_by_test_id("video-flip-h")).to_be_visible()
+            expect(page.get_by_test_id("video-capture-btn")).to_be_visible()
+
+            # Test A-B markers & auto-ordering when B < A
+            page.evaluate(
+                "() => { const v = document.querySelector('[data-testid=\"video-element\"]'); if (v) v.currentTime = 0.8; }"
+            )
+            page.get_by_test_id("video-ab-set-a").click()
+            page.evaluate(
+                "() => { const v = document.querySelector('[data-testid=\"video-element\"]'); if (v) v.currentTime = 0.2; }"
+            )
+            page.get_by_test_id("video-ab-set-b").click()
+            ab_text = page.get_by_test_id("video-ab-status").inner_text()
+            assert "00:00.2" in ab_text and "00:00.8" in ab_text, f"Expected ordered A-B, got '{ab_text}'"
+            idx_a = ab_text.index("00:00.2")
+            idx_b = ab_text.index("00:00.8")
+            assert idx_a < idx_b, f"Expected A <= B ordering in '{ab_text}'"
+
+            # Test rotation transform & PNG frame capture download
+            page.get_by_test_id("video-rotate-cw").click()
+            rot_val = page.get_by_test_id("video-element").evaluate(
+                "el => el.style.transform"
+            )
+            assert "90deg" in rot_val, f"Expected 90deg transform on video, got '{rot_val}'"
+
+            with page.expect_download() as dl_info:
+                page.get_by_test_id("video-capture-btn").click()
+            dl = dl_info.value
+            assert dl.suggested_filename.endswith("_frame.png"), (
+                f"Unexpected capture filename: {dl.suggested_filename}"
+            )
+
+            assert_no_native_interactive(page)
+            assert not errors, f"Uncaught page errors: {errors}"
+            browser.close()
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+    print("ALL MEDIAPEAK VIDEO MODE PLAYWRIGHT CHECKS PASSED")
+
+
+if __name__ == "__main__":
+    try:
+        run_tests()
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)

@@ -179,7 +179,7 @@ pub fn spawn_windows_accent_watcher(app: AppHandle) {
             .name("pp-accent-watch".to_string())
             .spawn(move || {
                 win::watch_dwm_key_loop(move |hex| {
-                    let _ = app.emit("photopeak://system-accent-changed", hex);
+                    let _ = app.emit("mediapeak://system-accent-changed", hex);
                 });
             });
     }

@@ -39,6 +39,8 @@ import {
   type PhotoQueryResult,
   type ScanSummary,
 } from "./library";
+import { DEMO_VIDEO_DATA_URI } from "./demoVideo";
+import { isVideoItem, makeVideoPosterDataUri } from "./mediaTypes";
 import { isTauriRuntime } from "./window";
 
 const DEMO_GRADIENTS: ReadonlyArray<readonly [string, string]> = [
@@ -60,14 +62,24 @@ export function resolvePhotoThumbSrc(photo: PhotoItem): string {
     // [OPTIMASI-#5] Sertakan modifiedAt agar pembaruan foto menembus cache immutable.
     return getThumbnailUrl(photo.id, photo.modifiedAt);
   }
+  if (isVideoItem(photo)) {
+    return makeVideoPosterDataUri(photo.extension);
+  }
   return makeDemoThumbDataUri(photo.id - 1);
 }
 
-/** Exact scenic landscape artwork from PhotoPeak UI-project/Viewer.dc.html for browser demo mode. */
+const mockEditedDataUrls = new Map<number, string>();
+
+/** Exact scenic landscape artwork from MediaPeak Viewer for browser demo mode, or WebM data URI for videos. */
 export function resolvePhotoFullSrc(photo: PhotoItem, version = 0): string {
   if (isTauriRuntime()) {
     return getFullImageUrl(photo.id, photo.modifiedAt + version);
   }
+  if (isVideoItem(photo)) {
+    return DEMO_VIDEO_DATA_URI;
+  }
+  const overridden = mockEditedDataUrls.get(photo.id);
+  if (overridden) return overridden;
   const pair = DEMO_GRADIENTS[(photo.id - 1) % DEMO_GRADIENTS.length] ?? ["#1F3A5F", "#F4A261"];
   const top = photo.id === 1 ? "#1F3A5F" : pair[0];
   const bottom = photo.id === 1 ? "#F4A261" : pair[1];
@@ -183,6 +195,57 @@ let mockPhotos: PhotoItem[] = [
     orientation: 1,
     takenAt: nov18 - 420_000,
     modifiedAt: nov18 - 420_000,
+    isFavorite: false,
+    rating: 4,
+    cameraMake: null,
+    cameraModel: null,
+  },
+  {
+    id: 26,
+    folderId: 1,
+    path: "D:\\Foto\\Liburan\\DEMO_CLIP_01.mp4",
+    fileName: "DEMO_CLIP_01.mp4",
+    extension: "mp4",
+    sizeBytes: 14_200_000,
+    width: 1920,
+    height: 1080,
+    orientation: 1,
+    takenAt: dec3 - 480_000,
+    modifiedAt: dec3 - 480_000,
+    isFavorite: true,
+    rating: 5,
+    cameraMake: "Sony",
+    cameraModel: "ZV-E10",
+  },
+  {
+    id: 27,
+    folderId: 2,
+    path: "C:\\Users\\Reza\\Pictures\\SCREEN_REC_02.webm",
+    fileName: "SCREEN_REC_02.webm",
+    extension: "webm",
+    sizeBytes: 8_450_000,
+    width: 1920,
+    height: 1080,
+    orientation: 1,
+    takenAt: dec1 - 540_000,
+    modifiedAt: dec1 - 540_000,
+    isFavorite: false,
+    rating: 4,
+    cameraMake: null,
+    cameraModel: null,
+  },
+  {
+    id: 28,
+    folderId: 2,
+    path: "C:\\Users\\Reza\\Pictures\\MOVIE_03.mkv",
+    fileName: "MOVIE_03.mkv",
+    extension: "mkv",
+    sizeBytes: 42_600_000,
+    width: 3840,
+    height: 2160,
+    orientation: 1,
+    takenAt: nov18 - 600_000,
+    modifiedAt: nov18 - 600_000,
     isFavorite: false,
     rating: 4,
     cameraMake: null,
@@ -585,6 +648,14 @@ export const libraryAdapter = {
 
   async cancelPcScan(): Promise<void> {
     if (isTauriRuntime()) return cancelPcScan();
+  },
+
+  applyMockEditedResult(photoId: number, dataUrl: string, width: number, height: number): void {
+    if (isTauriRuntime()) return;
+    mockEditedDataUrls.set(photoId, dataUrl);
+    mockPhotos = mockPhotos.map((p) =>
+      p.id === photoId ? { ...p, width, height, modifiedAt: Date.now() } : p,
+    );
   },
 };
 

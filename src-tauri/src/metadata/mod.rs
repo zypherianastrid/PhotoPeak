@@ -234,7 +234,7 @@ pub fn extract_metadata(path: &Path) -> AppResult<ExtractedMetadata> {
         gps_lng: None,
     };
 
-    if ext == "svg" {
+    if ext == "svg" || crate::library::indexer::is_supported_video(path) {
         return Ok(result);
     }
 

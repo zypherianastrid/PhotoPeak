@@ -14,8 +14,10 @@ export function RetouchPanel() {
   const present = useEditorStore((s) => s.present);
   const retouchTool = useEditorStore((s) => s.retouchTool);
   const retouchRadius = useEditorStore((s) => s.retouchRadius);
+  const cloneSource = useEditorStore((s) => s.cloneSource);
   const setRetouchTool = useEditorStore((s) => s.setRetouchTool);
   const setRetouchRadius = useEditorStore((s) => s.setRetouchRadius);
+  const setCloneSource = useEditorStore((s) => s.setCloneSource);
   const resetSection = useEditorStore((s) => s.resetSection);
 
   const activeDef = RETOUCH_TOOLS.find((t) => t.id === retouchTool);
@@ -46,6 +48,24 @@ export function RetouchPanel() {
       {activeDef ? (
         <div style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-sm)" }}>
           {activeDef.hint}
+        </div>
+      ) : null}
+
+      {retouchTool === "clone" ? (
+        <div
+          className={styles.btnRow}
+          style={{ justifyContent: "space-between", alignItems: "center" }}
+        >
+          <span style={{ color: "var(--color-text-secondary)", fontSize: "var(--font-size-sm)" }}>
+            {cloneSource
+              ? `Sumber: ${Math.round(cloneSource.x * 100)}%, ${Math.round(cloneSource.y * 100)}%`
+              : "Sumber: belum dipilih"}
+          </span>
+          {cloneSource ? (
+            <Button variant="ghost" size="sm" onClick={() => setCloneSource(null)}>
+              Hapus sumber
+            </Button>
+          ) : null}
         </div>
       ) : null}
 

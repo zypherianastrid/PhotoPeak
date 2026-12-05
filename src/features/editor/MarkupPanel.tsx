@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   ColorPicker,
@@ -32,17 +32,34 @@ export function MarkupPanel() {
   const markupColor = useEditorStore((s) => s.markupColor);
   const markupStrokeWidth = useEditorStore((s) => s.markupStrokeWidth);
   const markupFontSize = useEditorStore((s) => s.markupFontSize);
+  const markupOpacity = useEditorStore((s) => s.markupOpacity);
   const selectedMarkupId = useEditorStore((s) => s.selectedMarkupId);
 
   const setMarkupTool = useEditorStore((s) => s.setMarkupTool);
   const setMarkupColor = useEditorStore((s) => s.setMarkupColor);
   const setMarkupStrokeWidth = useEditorStore((s) => s.setMarkupStrokeWidth);
   const setMarkupFontSize = useEditorStore((s) => s.setMarkupFontSize);
+  const setMarkupOpacity = useEditorStore((s) => s.setMarkupOpacity);
   const setSelectedMarkupId = useEditorStore((s) => s.setSelectedMarkupId);
   const commitParams = useEditorStore((s) => s.commitParams);
+  const beginHistoryBatch = useEditorStore((s) => s.beginHistoryBatch);
+  const endHistoryBatch = useEditorStore((s) => s.endHistoryBatch);
   const resetSection = useEditorStore((s) => s.resetSection);
 
   const [textDraft, setTextDraft] = useState("Catatan");
+
+  const selectedLayer = present.markup.find((l) => l.id === selectedMarkupId) ?? null;
+
+  useEffect(() => {
+    if (selectedLayer?.kind === "text" && selectedLayer.text !== undefined) {
+      setTextDraft(selectedLayer.text);
+    }
+  }, [selectedLayer?.id, selectedLayer?.kind, selectedLayer?.text]);
+
+  const onDragStateChange = (dragging: boolean) => {
+    if (dragging) beginHistoryBatch();
+    else endHistoryBatch();
+  };
 
   const addTextLayer = () => {
     const clean = textDraft.trim();
@@ -53,11 +70,11 @@ export function MarkupPanel() {
       kind: "text",
       color: markupColor,
       strokeWidth: markupStrokeWidth,
-      opacity: 1,
+      opacity: markupOpacity,
       x: 0.35,
       y: 0.45,
-      width: 0.25,
-      height: 0.08,
+      width: Math.max(0.08, Math.min(0.6, (clean.length * markupFontSize * 0.62) / 1280)),
+      height: Math.max(0.04, (markupFontSize * 1.25) / 800),
       points: [],
       text: clean,
       fontSize: markupFontSize,
@@ -66,7 +83,11 @@ export function MarkupPanel() {
     setSelectedMarkupId(id);
   };
 
-  const selectedLayer = present.markup.find((l) => l.id === selectedMarkupId) ?? null;
+  const activeColor = selectedLayer?.color ?? markupColor;
+  const activeStrokeWidth = selectedLayer?.strokeWidth ?? markupStrokeWidth;
+  const activeOpacity = selectedLayer?.opacity ?? markupOpacity;
+  const activeFontSize =
+    selectedLayer?.kind === "text" ? (selectedLayer.fontSize ?? markupFontSize) : markupFontSize;
 
   return (
     <div className={styles.panel} data-testid="markup-panel">
@@ -107,7 +128,7 @@ export function MarkupPanel() {
                 width: 28,
                 height: 28,
                 borderRadius: 8,
-                backgroundColor: markupColor,
+                backgroundColor: activeColor,
                 border: "2px solid var(--color-border-strong)",
                 cursor: "pointer",
               }}
@@ -115,7 +136,7 @@ export function MarkupPanel() {
           }
           content={
             <ColorPicker
-              value={markupColor}
+              value={activeColor}
               onValueChange={(hex) => {
                 setMarkupColor(hex);
                 if (selectedLayer) {
@@ -134,23 +155,58 @@ export function MarkupPanel() {
 
       <Slider
         label="Ketebalan garis"
-        value={markupStrokeWidth}
+        value={Math.round(activeStrokeWidth)}
         defaultValue={6}
         min={1}
         max={32}
         formatValue={(v) => `${v} px`}
-        onValueChange={setMarkupStrokeWidth}
+        onDragStateChange={onDragStateChange}
+        onValueChange={(sw) => {
+          setMarkupStrokeWidth(sw);
+          if (selectedLayer) {
+            commitParams((p) => ({
+              ...p,
+              markup: p.markup.map((l) =>
+                l.id === selectedLayer.id ? { ...l, strokeWidth: sw } : l,
+              ),
+            }));
+          }
+        }}
+      />
+
+      <Slider
+        label="Opasitas"
+        value={Math.round(activeOpacity * 100)}
+        defaultValue={100}
+        min={10}
+        max={100}
+        formatValue={(v) => `${v}%`}
+        testId="markup-opacity-slider"
+        onDragStateChange={onDragStateChange}
+        onValueChange={(pct) => {
+          const nextOp = pct / 100;
+          setMarkupOpacity(nextOp);
+          if (selectedLayer) {
+            commitParams((p) => ({
+              ...p,
+              markup: p.markup.map((l) =>
+                l.id === selectedLayer.id ? { ...l, opacity: nextOp } : l,
+              ),
+            }));
+          }
+        }}
       />
 
       {markupTool === "text" || selectedLayer?.kind === "text" ? (
         <div className={styles.actionStack}>
           <Slider
             label="Ukuran teks"
-            value={markupFontSize}
+            value={Math.round(activeFontSize)}
             defaultValue={28}
             min={14}
             max={72}
             formatValue={(v) => `${v} px`}
+            onDragStateChange={onDragStateChange}
             onValueChange={(fs) => {
               setMarkupFontSize(fs);
               if (selectedLayer?.kind === "text") {
@@ -165,7 +221,17 @@ export function MarkupPanel() {
           />
           <TextField
             value={textDraft}
-            onValueChange={setTextDraft}
+            onValueChange={(nextText) => {
+              setTextDraft(nextText);
+              if (selectedLayer?.kind === "text" && nextText.trim().length > 0) {
+                commitParams((p) => ({
+                  ...p,
+                  markup: p.markup.map((l) =>
+                    l.id === selectedLayer.id ? { ...l, text: nextText } : l,
+                  ),
+                }));
+              }
+            }}
             placeholder="Isi teks..."
             ariaLabel="Teks anotasi"
             inputTestId="markup-text-input"
@@ -194,8 +260,14 @@ export function MarkupPanel() {
             role="button"
             tabIndex={0}
             className={styles.resetLink}
-            onClick={() => resetSection("markup")}
-            onKeyDown={onActivateKey(() => resetSection("markup"))}
+            onClick={() => {
+              setSelectedMarkupId(null);
+              resetSection("markup");
+            }}
+            onKeyDown={onActivateKey(() => {
+              setSelectedMarkupId(null);
+              resetSection("markup");
+            })}
           >
             Hapus semua
           </span>
@@ -218,12 +290,13 @@ export function MarkupPanel() {
               icon="trash"
               size="sm"
               ariaLabel="Hapus layer"
-              onClick={() =>
+              onClick={() => {
+                if (selectedMarkupId === layer.id) setSelectedMarkupId(null);
                 commitParams((p) => ({
                   ...p,
                   markup: p.markup.filter((l) => l.id !== layer.id),
-                }))
-              }
+                }));
+              }}
             />
           </div>
         ))}

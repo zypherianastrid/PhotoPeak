@@ -29,12 +29,14 @@ import {
   resolvePhotoFullSrc,
   resolvePhotoThumbSrc,
 } from "../../lib/ipc/libraryAdapter";
+import { isVideoItem } from "../../lib/ipc/mediaTypes";
 import { isTauriRuntime, setWindowFullscreen } from "../../lib/ipc/window";
 import { useLibraryStore } from "../../stores/libraryStore";
 import { formatKeyboardEventCombo, useSettingsStore } from "../../stores/settingsStore";
 import { useToastStore } from "../../stores/toastStore";
 import { useViewerStore } from "../../stores/viewerStore";
 import { formatBytes, formatShortDate } from "./formatters";
+import { VideoPlayer } from "./VideoPlayer";
 import { ViewerInfoPanel } from "./ViewerInfoPanel";
 import styles from "./ViewerView.module.css";
 
@@ -553,6 +555,46 @@ export function ViewerView({ onEnterEditor }: ViewerViewProps) {
   const filmStart =
     activeIdx <= 6 ? 0 : Math.min(Math.max(0, photos.length - 12), Math.max(0, activeIdx - 6));
   const filmWindow = photos.slice(filmStart, filmStart + 12);
+
+  if (isVideoItem(activePhoto)) {
+    const activeIdx = photos.findIndex((p) => p.id === activePhoto.id);
+    const canPrev = activeIdx > 0;
+    const canNext = activeIdx >= 0 && activeIdx < photos.length - 1;
+    return (
+      <div className={cx(styles.viewer, fullscreen && styles.fullscreen)} data-testid="viewer-view">
+        <div className={styles.bodyRow} style={{ width: "100%", height: "100%" }}>
+          <div className={styles.stageCol}>
+            <VideoPlayer
+              photo={activePhoto}
+              src={fullSrc}
+              fullscreen={fullscreen}
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={() => stepPhoto(photos, -1)}
+              onNext={() => stepPhoto(photos, 1)}
+              onToggleFavorite={() =>
+                void togglePhotoFavorite(activePhoto.id, !activePhoto.isFavorite)
+              }
+              infoOpen={infoOpen}
+              onToggleInfo={toggleInfo}
+              onBack={closeViewer}
+              onOpenExternal={() => void libraryAdapter.openInExplorer(activePhoto.path)}
+              onToggleFullscreen={() => setFullscreen(!fullscreen)}
+            />
+          </div>
+          {infoOpen ? (
+            <ViewerInfoPanel
+              photo={activePhoto}
+              detail={detail}
+              imageSrc={fullSrc}
+              onUpdateRating={(r) => void updateRating(r)}
+              onUpdateTags={(t) => void updateTags(t)}
+            />
+          ) : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={cx(styles.viewer, fullscreen && styles.fullscreen)} data-testid="viewer-view">

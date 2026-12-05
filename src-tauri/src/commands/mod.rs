@@ -19,7 +19,7 @@ pub struct AppInfo {
 #[tauri::command]
 pub async fn get_app_info() -> AppResult<AppInfo> {
     Ok(AppInfo {
-        name: "PhotoPeak".to_string(),
+        name: "MediaPeak".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),

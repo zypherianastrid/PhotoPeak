@@ -81,7 +81,7 @@ export async function subscribeWindowsAccentChange(
 ): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
   try {
-    return await listen<string>("photopeak://system-accent-changed", (event) => {
+    return await listen<string>("mediapeak://system-accent-changed", (event) => {
       if (typeof event.payload === "string") {
         onChange(event.payload);
       }

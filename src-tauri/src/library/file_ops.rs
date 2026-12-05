@@ -6,7 +6,7 @@ use image::ImageFormat;
 
 use crate::error::{AppError, AppResult};
 use crate::library::db::{LibraryDb, PhotoItem};
-use crate::library::indexer::{is_supported_image, DEFAULT_THUMB_MAX_EDGE};
+use crate::library::indexer::{is_supported_media, DEFAULT_THUMB_MAX_EDGE};
 use crate::library::thumbnail::{apply_exif_orientation, get_or_create_thumbnail};
 use crate::metadata::extract_metadata;
 
@@ -331,7 +331,7 @@ pub fn open_external_path_sync(
     file_path: &Path,
 ) -> AppResult<PhotoItem> {
     let canonical = fs::canonicalize(file_path).unwrap_or_else(|_| file_path.to_path_buf());
-    if !canonical.is_file() || !is_supported_image(&canonical) {
+    if !canonical.is_file() || !is_supported_media(&canonical) {
         return Err(AppError::InvalidPath(format!(
             "Unsupported or missing image file: {}",
             canonical.display()

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { save as saveDialog } from "../../lib/ipc/dialog";
 import {
   Button,
@@ -31,6 +31,8 @@ import {
   applyRetouchToImageData,
   drawMarkupLayersOnContext,
   processImageDataInPlace,
+  renderFullEditToBlob,
+  renderFullEditToCanvas,
   renderGeometryToCanvas,
 } from "./previewRenderer";
 import { ResizePanel } from "./ResizePanel";
@@ -62,21 +64,29 @@ export function EditorView() {
   const holdPeekOriginal = useEditorStore((s) => s.holdPeekOriginal);
   const splitRatio = useEditorStore((s) => s.splitRatio);
   const zoomScale = useEditorStore((s) => s.zoomScale);
+  const panX = useEditorStore((s) => s.panX);
+  const panY = useEditorStore((s) => s.panY);
   const cropAspect = useEditorStore((s) => s.cropAspect);
   const cropLockRatio = useEditorStore((s) => s.cropLockRatio);
   const cropGrid = useEditorStore((s) => s.cropGrid);
+  const customAspectW = useEditorStore((s) => s.customAspectW);
+  const customAspectH = useEditorStore((s) => s.customAspectH);
   const selectedMarkupId = useEditorStore((s) => s.selectedMarkupId);
 
   const closeEditor = useEditorStore((s) => s.closeEditor);
   const setActiveTab = useEditorStore((s) => s.setActiveTab);
   const setZoomScale = useEditorStore((s) => s.setZoomScale);
+  const setPan = useEditorStore((s) => s.setPan);
+  const resetViewTransform = useEditorStore((s) => s.resetViewTransform);
   const toggleCompare = useEditorStore((s) => s.toggleCompare);
   const setHoldPeekOriginal = useEditorStore((s) => s.setHoldPeekOriginal);
   const setSplitRatio = useEditorStore((s) => s.setSplitRatio);
+  const setSelectedMarkupId = useEditorStore((s) => s.setSelectedMarkupId);
   const commitParams = useEditorStore((s) => s.commitParams);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
   const persistSidecar = useEditorStore((s) => s.persistSidecar);
+  const clearSidecarAndMarkSaved = useEditorStore((s) => s.clearSidecarAndMarkSaved);
   const revertToOriginal = useEditorStore((s) => s.revertToOriginal);
 
   const photo = useMemo(
@@ -85,10 +95,17 @@ export function EditorView() {
   );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasBoxRef = useRef<HTMLDivElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const beforeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const afterCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const panDragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(
+    null,
+  );
 
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
+  const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
+  const [spacePan, setSpacePan] = useState(false);
   const [loadedState, setLoadedState] = useState<{
     src: string;
     img: HTMLImageElement;
@@ -107,6 +124,24 @@ export function EditorView() {
 
   const photoSrc = photo ? resolvePhotoFullSrc(photo) : null;
   const loadedImg = loadedState && loadedState.src === photoSrc ? loadedState.img : null;
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      // Account for stage padding cleanly via clientWidth/clientHeight
+      if (el.clientWidth > 0 && el.clientHeight > 0) {
+        setStageSize({ w: el.clientWidth, h: el.clientHeight });
+      } else if (rect.width > 0 && rect.height > 0) {
+        setStageSize({ w: rect.width, h: rect.height });
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [photo?.id]);
 
   useEffect(() => {
     if (!photoSrc) return;
@@ -180,6 +215,7 @@ export function EditorView() {
 
       if (outCanvas.width !== w) outCanvas.width = w;
       if (outCanvas.height !== h) outCanvas.height = h;
+      setCanvasSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
       const outCtx = outCanvas.getContext("2d");
       if (!outCtx) return;
 
@@ -226,6 +262,25 @@ export function EditorView() {
       if (target?.isContentEditable) return;
       if (document.querySelector('[role="dialog"]')) return;
 
+      if (e.code === "Space" && target?.getAttribute("role") !== "button") {
+        setSpacePan(true);
+      }
+
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        activeTab === "markup" &&
+        selectedMarkupId
+      ) {
+        e.preventDefault();
+        const delId = selectedMarkupId;
+        setSelectedMarkupId(null);
+        commitParams((p) => ({
+          ...p,
+          markup: p.markup.filter((l) => l.id !== delId),
+        }));
+        return;
+      }
+
       const combo = formatKeyboardEventCombo(e);
       if (!combo) return;
       const shortcuts = useSettingsStore.getState().shortcuts;
@@ -245,11 +300,41 @@ export function EditorView() {
         else closeEditor();
       }
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") setSpacePan(false);
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeEditor, isDirty, redo, undo]);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [
+    activeTab,
+    closeEditor,
+    commitParams,
+    isDirty,
+    redo,
+    selectedMarkupId,
+    setSelectedMarkupId,
+    undo,
+  ]);
 
   if (!photo) return null;
+
+  const rotTurns = ((present.crop.rotateQuarterTurns % 4) + 4) % 4;
+  const swapDims = rotTurns === 1 || rotTurns === 3;
+  const rotatedW = swapDims ? photo.height : photo.width;
+  const rotatedH = swapDims ? photo.width : photo.height;
+  const effectiveCropW = Math.max(1, Math.round(rotatedW * present.crop.rect.width));
+  const effectiveCropH = Math.max(1, Math.round(rotatedH * present.crop.rect.height));
+
+  const fitScale =
+    stageSize.w > 0 && stageSize.h > 0 && canvasSize.w > 0 && canvasSize.h > 0
+      ? Math.min(1, stageSize.w / canvasSize.w, stageSize.h / canvasSize.h)
+      : 1;
+  const displayW = canvasSize.w > 0 ? Math.max(1, Math.round(canvasSize.w * fitScale)) : undefined;
+  const displayH = canvasSize.h > 0 ? Math.max(1, Math.round(canvasSize.h * fitScale)) : undefined;
 
   const handleRequestClose = () => {
     if (isDirty) setUnsavedDialogOpen(true);
@@ -260,11 +345,26 @@ export function EditorView() {
     if (saving) return;
     setSaving(true);
     try {
-      await renderEditedPhoto(photo.id, present, photo.path);
-      await persistSidecar(photo.id);
+      if (isTauriRuntime()) {
+        await renderEditedPhoto(photo.id, present, photo.path);
+      } else if (loadedImg) {
+        const rendered = renderFullEditToCanvas(loadedImg, present, 4096);
+        const dataUrl = rendered.toDataURL("image/png");
+        libraryAdapter.applyMockEditedResult(
+          photo.id,
+          dataUrl,
+          present.resize.enabled && present.resize.width > 0
+            ? present.resize.width
+            : effectiveCropW,
+          present.resize.enabled && present.resize.height > 0
+            ? present.resize.height
+            : effectiveCropH,
+        );
+      }
+      await clearSidecarAndMarkSaved(photo.id);
       setOverwriteConfirmOpen(false);
       await refreshPhotos();
-      pushToast({ title: `"${photo.fileName}" dan sidecar berhasil disimpan`, tone: "success" });
+      pushToast({ title: `"${photo.fileName}" berhasil disimpan`, tone: "success" });
     } catch (err) {
       pushToast({
         title: err instanceof Error ? err.message : "Gagal menyimpan foto",
@@ -275,19 +375,19 @@ export function EditorView() {
     }
   };
 
-  const handleSaveAsWithFormat = async () => {
-    if (saving) return;
+  const handleSaveAsWithFormat = async (): Promise<boolean> => {
+    if (saving) return false;
     setSaving(true);
     try {
       const ext = exportFormat === "jpeg" ? "jpg" : exportFormat;
+      const dotIdx = photo.fileName.lastIndexOf(".");
+      const stem = dotIdx > 0 ? photo.fileName.slice(0, dotIdx) : photo.fileName;
       if (isTauriRuntime()) {
-        const dotIdx = photo.fileName.lastIndexOf(".");
-        const stem = dotIdx > 0 ? photo.fileName.slice(0, dotIdx) : photo.fileName;
         const target = await saveDialog({
           defaultPath: `${stem}_edited.${ext}`,
           title: "Simpan sebagai",
         });
-        if (typeof target !== "string") return;
+        if (typeof target !== "string") return false;
         await renderEditedPhoto(photo.id, present, target, {
           format: exportFormat,
           quality: exportQuality,
@@ -295,6 +395,22 @@ export function EditorView() {
         });
         await libraryAdapter.openExternalPath(target);
         await refreshPhotos();
+      } else if (loadedImg) {
+        const { blob } = await renderFullEditToBlob(
+          loadedImg,
+          present,
+          exportFormat,
+          exportQuality,
+        );
+        const dlUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = dlUrl;
+        link.download = `${stem}_edited.${ext}`;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
       }
       await persistSidecar(photo.id);
       setSaveAsOpen(false);
@@ -302,11 +418,13 @@ export function EditorView() {
         title: `Disimpan sebagai ${exportFormat.toUpperCase()} (${exportQuality}%)`,
         tone: "success",
       });
+      return true;
     } catch (err) {
       pushToast({
         title: err instanceof Error ? err.message : "Gagal mengekspor foto",
         tone: "danger",
       });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -339,9 +457,38 @@ export function EditorView() {
   };
 
   const updateSplitFromPointer = (e: PointerEvent<HTMLDivElement>) => {
-    const box = stageRef.current?.getBoundingClientRect();
+    const box =
+      canvasBoxRef.current?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
     if (!box) return;
     setSplitRatio((e.clientX - box.left) / Math.max(1, box.width));
+  };
+
+  const handleStageWheel = (e: WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const step = e.deltaY < 0 ? 0.15 : -0.15;
+    setZoomScale(Number((zoomScale + step).toFixed(2)));
+  };
+
+  const handleStagePointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    const canPan = e.button === 1 || (e.button === 0 && (spacePan || zoomScale > 1));
+    if (!canPan) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panDragRef.current = { startX: e.clientX, startY: e.clientY, panX, panY };
+  };
+
+  const handleStagePointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!panDragRef.current) return;
+    const dx = e.clientX - panDragRef.current.startX;
+    const dy = e.clientY - panDragRef.current.startY;
+    setPan(panDragRef.current.panX + dx, panDragRef.current.panY + dy);
+  };
+
+  const handleStagePointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (!panDragRef.current) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    panDragRef.current = null;
   };
 
   const cropAspectNumeric = !cropLockRatio
@@ -356,7 +503,9 @@ export function EditorView() {
             ? 16 / 9
             : cropAspect === "9:16"
               ? 9 / 16
-              : photo.width / Math.max(1, photo.height);
+              : cropAspect === "custom"
+                ? customAspectW / Math.max(1, customAspectH)
+                : rotatedW / Math.max(1, rotatedH);
 
   return (
     <div className={styles.editor} data-testid="editor-view">
@@ -397,6 +546,8 @@ export function EditorView() {
           role="button"
           tabIndex={0}
           aria-label="Tahan untuk lihat gambar asli"
+          aria-pressed={holdPeekOriginal}
+          data-testid="editor-peek-original"
           style={{
             height: 34,
             padding: "0 10px",
@@ -411,6 +562,18 @@ export function EditorView() {
           onPointerDown={() => setHoldPeekOriginal(true)}
           onPointerUp={() => setHoldPeekOriginal(false)}
           onPointerLeave={() => setHoldPeekOriginal(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setHoldPeekOriginal(true);
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              setHoldPeekOriginal(false);
+            }
+          }}
+          onBlur={() => setHoldPeekOriginal(false)}
         >
           <Icon name="eye" size={16} />
           <span>Asli</span>
@@ -432,7 +595,7 @@ export function EditorView() {
           items={[
             {
               id: "save-sidecar",
-              label: "Simpan edit non-destruktif (.photopeak.json)",
+              label: "Simpan edit non-destruktif (.mediapeak.json)",
               icon: "layers",
               onSelect: () => {
                 void persistSidecar(photo.id).then(() =>
@@ -474,7 +637,16 @@ export function EditorView() {
 
       <div className={styles.body}>
         <div className={styles.stageCol}>
-          <div ref={stageRef} className={styles.canvasStage}>
+          <div
+            ref={stageRef}
+            className={styles.canvasStage}
+            style={{ cursor: spacePan || zoomScale > 1 ? "grab" : undefined }}
+            onWheel={handleStageWheel}
+            onPointerDown={handleStagePointerDown}
+            onPointerMove={handleStagePointerMove}
+            onPointerUp={handleStagePointerUp}
+            onLostPointerCapture={handleStagePointerUp}
+          >
             {imgError ? (
               <div style={{ color: "var(--color-text-muted)", textAlign: "center", padding: 24 }}>
                 {imgError}
@@ -489,72 +661,86 @@ export function EditorView() {
             <div
               className={styles.canvasInner}
               style={{
-                transform: `scale(${zoomScale})`,
+                transform: `translate(${panX}px, ${panY}px) scale(${zoomScale})`,
                 display: loadedImg ? "flex" : "none",
               }}
             >
-              <canvas
-                ref={previewCanvasRef}
-                data-testid="editor-preview-canvas"
-                className={styles.previewCanvas}
-              />
-
-              {activeTab === "crop" ? (
-                <CropOverlay
-                  rect={present.crop.rect}
-                  grid={cropGrid}
-                  aspectRatio={cropAspectNumeric}
-                  onChange={(rect) => commitParams((p) => ({ ...p, crop: { ...p.crop, rect } }))}
+              <div
+                ref={canvasBoxRef}
+                className={styles.canvasBox}
+                style={{
+                  width: displayW,
+                  height: displayH,
+                }}
+              >
+                <canvas
+                  ref={previewCanvasRef}
+                  data-testid="editor-preview-canvas"
+                  className={styles.previewCanvas}
                 />
-              ) : activeTab === "markup" ? (
-                <MarkupOverlay />
-              ) : activeTab === "retouch" ? (
-                <RetouchOverlay />
-              ) : null}
-            </div>
 
-            {compareMode ? (
-              <>
-                <div className={styles.splitLine} style={{ left: `${splitRatio * 100}%` }} />
-                <div
-                  role="slider"
-                  tabIndex={0}
-                  aria-label="Pembagi Sebelum dan Sesudah"
-                  aria-valuemin={5}
-                  aria-valuemax={95}
-                  aria-valuenow={Math.round(splitRatio * 100)}
-                  data-testid="editor-split-handle"
-                  className={styles.splitHandle}
-                  style={{ left: `${splitRatio * 100}%` }}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    setDraggingSplit(true);
-                  }}
-                  onPointerMove={(e) => {
-                    if (draggingSplit) updateSplitFromPointer(e);
-                  }}
-                  onPointerUp={(e) => {
-                    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                      e.currentTarget.releasePointerCapture(e.pointerId);
-                    }
-                    setDraggingSplit(false);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowLeft") {
-                      e.preventDefault();
-                      setSplitRatio(Math.max(0.05, splitRatio - 0.05));
-                    } else if (e.key === "ArrowRight") {
-                      e.preventDefault();
-                      setSplitRatio(Math.min(0.95, splitRatio + 0.05));
-                    }
-                  }}
-                >
-                  <Icon name="compare" />
-                </div>
-                <div className={cx(styles.splitBadge, styles.splitBadgeLeft)}>Sebelum</div>
-                <div className={cx(styles.splitBadge, styles.splitBadgeRight)}>Sesudah</div>
-              </>
-            ) : null}
+                {!spacePan ? (
+                  activeTab === "crop" ? (
+                    <CropOverlay
+                      rect={present.crop.rect}
+                      grid={cropGrid}
+                      aspectRatio={cropAspectNumeric}
+                      onChange={(rect) =>
+                        commitParams((p) => ({ ...p, crop: { ...p.crop, rect } }))
+                      }
+                    />
+                  ) : activeTab === "markup" ? (
+                    <MarkupOverlay />
+                  ) : activeTab === "retouch" ? (
+                    <RetouchOverlay />
+                  ) : null
+                ) : null}
+
+                {compareMode ? (
+                  <>
+                    <div className={styles.splitLine} style={{ left: `${splitRatio * 100}%` }} />
+                    <div
+                      role="slider"
+                      tabIndex={0}
+                      aria-label="Pembagi Sebelum dan Sesudah"
+                      aria-valuemin={5}
+                      aria-valuemax={95}
+                      aria-valuenow={Math.round(splitRatio * 100)}
+                      data-testid="editor-split-handle"
+                      className={styles.splitHandle}
+                      style={{ left: `${splitRatio * 100}%` }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        setDraggingSplit(true);
+                      }}
+                      onPointerMove={(e) => {
+                        if (draggingSplit) updateSplitFromPointer(e);
+                      }}
+                      onPointerUp={(e) => {
+                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                          e.currentTarget.releasePointerCapture(e.pointerId);
+                        }
+                        setDraggingSplit(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowLeft") {
+                          e.preventDefault();
+                          setSplitRatio(Math.max(0.05, splitRatio - 0.05));
+                        } else if (e.key === "ArrowRight") {
+                          e.preventDefault();
+                          setSplitRatio(Math.min(0.95, splitRatio + 0.05));
+                        }
+                      }}
+                    >
+                      <Icon name="compare" />
+                    </div>
+                    <div className={cx(styles.splitBadge, styles.splitBadgeLeft)}>Sebelum</div>
+                    <div className={cx(styles.splitBadge, styles.splitBadgeRight)}>Sesudah</div>
+                  </>
+                ) : null}
+              </div>
+            </div>
           </div>
 
           <div className={styles.zoomPill}>
@@ -564,8 +750,18 @@ export function EditorView() {
               ariaLabel="Perkecil preview"
               onClick={() => setZoomScale(zoomScale - 0.2)}
             />
-            <span className={styles.zoomText}>
-              {zoomScale === 1 ? "Fit" : `${Math.round(zoomScale * 100)}%`}
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label="Reset zoom ke Fit"
+              data-testid="editor-zoom-reset"
+              className={styles.zoomText}
+              onClick={resetViewTransform}
+              onKeyDown={onActivateKey(resetViewTransform)}
+            >
+              {zoomScale === 1 && panX === 0 && panY === 0
+                ? "Fit"
+                : `${Math.round(zoomScale * 100)}%`}
             </span>
             <IconButton
               icon="plus"
@@ -598,9 +794,9 @@ export function EditorView() {
           </div>
 
           {activeTab === "crop" ? (
-            <CropPanel imageWidth={photo.width} imageHeight={photo.height} />
+            <CropPanel imageWidth={rotatedW} imageHeight={rotatedH} />
           ) : activeTab === "adjust" ? (
-            <AdjustPanel photoId={photo.id} />
+            <AdjustPanel photoId={photo.id} sourceImage={loadedImg} />
           ) : activeTab === "filter" ? (
             <FilterPanel sourceImage={loadedImg} />
           ) : activeTab === "markup" ? (
@@ -608,7 +804,7 @@ export function EditorView() {
           ) : activeTab === "retouch" ? (
             <RetouchPanel />
           ) : (
-            <ResizePanel sourceWidth={photo.width} sourceHeight={photo.height} />
+            <ResizePanel sourceWidth={effectiveCropW} sourceHeight={effectiveCropH} />
           )}
         </div>
       </div>
@@ -636,9 +832,11 @@ export function EditorView() {
             <Button
               variant="primary"
               onClick={() => {
-                void handleSaveAsWithFormat().then(() => {
-                  setUnsavedDialogOpen(false);
-                  closeEditor();
+                void handleSaveAsWithFormat().then((ok) => {
+                  if (ok) {
+                    setUnsavedDialogOpen(false);
+                    closeEditor();
+                  }
                 });
               }}
             >
@@ -668,14 +866,18 @@ export function EditorView() {
             >
               Simpan sebagai…
             </Button>
-            <Button variant="primary" onClick={() => void handleSaveOverwrite()}>
+            <Button
+              variant="primary"
+              testId="editor-overwrite-confirm-btn"
+              onClick={() => void handleSaveOverwrite()}
+            >
               Timpa file
             </Button>
           </>
         }
       >
-        Menyimpan langsung akan menimpa file "{photo.fileName}" dan menyimpan metadata sidecar
-        `.photopeak.json`.
+        Menyimpan langsung akan menimpa file "{photo.fileName}" dan menghapus sidecar non-destruktif
+        sebelumnya agar edit tidak diterapkan ganda.
       </Dialog>
 
       <Dialog
@@ -757,7 +959,7 @@ export function EditorView() {
           </>
         }
       >
-        Semua penyesuaian, filter, markup, retouch, dan file sidecar `.photopeak.json` akan dihapus.
+        Semua penyesuaian, filter, markup, retouch, dan file sidecar `.mediapeak.json` akan dihapus.
       </Dialog>
     </div>
   );

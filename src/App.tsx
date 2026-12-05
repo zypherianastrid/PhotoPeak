@@ -55,7 +55,7 @@ export function App() {
       }
     });
 
-    void listen<string[]>("photopeak://open-args", (e) => {
+    void listen<string[]>("mediapeak://open-args", (e) => {
       if (active) void openFirstExternalPath(e.payload);
     }).then((fn) => {
       if (active) unlisteners.push(fn);

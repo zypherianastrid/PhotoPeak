@@ -18,6 +18,11 @@ const SUPPORTED_EXTENSIONS: &[&str] = &[
     "tif", "tiff", "ico", "svg", "tga", "qoi",
 ];
 
+const SUPPORTED_VIDEO_EXTENSIONS: &[&str] = &[
+    "mp4", "m4v", "webm", "mkv", "mov", "avi", "wmv", "flv", "ogv", "3gp", "ts", "mts", "m2ts",
+    "mpg", "mpeg",
+];
+
 const SKIPPED_PC_DIRS: &[&str] = &[
     "windows",
     "program files",
@@ -78,6 +83,33 @@ pub fn is_supported_image(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+pub fn is_supported_video(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|ext| SUPPORTED_VIDEO_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+pub fn is_supported_media(path: &Path) -> bool {
+    is_supported_image(path) || is_supported_video(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_video_extensions_supported() {
+        for ext in ["mp4", "m4v", "webm", "mkv", "mov", "avi", "wmv", "flv", "ogv", "3gp", "ts", "mts", "m2ts", "mpg", "mpeg"] {
+            let p = PathBuf::from(format!("clip.{ext}"));
+            assert!(is_supported_video(&p), "expected .{ext} to be supported video");
+            assert!(is_supported_media(&p), "expected .{ext} to be supported media");
+        }
+        assert!(!is_supported_video(Path::new("photo.jpg")));
+        assert!(is_supported_media(Path::new("photo.jpg")));
+    }
+}
+
 fn is_hidden_entry(entry: &walkdir::DirEntry) -> bool {
     entry
         .file_name()
@@ -114,7 +146,7 @@ where
         .into_iter()
         .filter_entry(|e| e.depth() == 0 || !is_hidden_entry(e))
         .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file() && is_supported_image(e.path()))
+        .filter(|e| e.file_type().is_file() && is_supported_media(e.path()))
         .map(|e| e.into_path())
         .collect();
 
@@ -402,7 +434,7 @@ where
                 }
                 continue;
             }
-            if !entry.file_type().is_file() || !is_supported_image(entry.path()) {
+            if !entry.file_type().is_file() || !is_supported_media(entry.path()) {
                 continue;
             }
 

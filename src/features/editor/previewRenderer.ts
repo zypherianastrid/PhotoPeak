@@ -11,6 +11,75 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+/**
+ * Evaluates a monotone cubic Hermite (Fritsch-Carlson) spline at x in [0, 1]
+ * so Tone Curve edits render smoothly without linear kinks or overshoot.
+ */
+export function evaluateMonotoneCurve(sorted: readonly CurvePoint[], x: number): number {
+  const n = sorted.length;
+  if (n === 0) return clamp01(x);
+  if (n === 1) return clamp01(sorted[0]?.y ?? x);
+  const first = sorted[0];
+  const last = sorted[n - 1];
+  if (!first || !last) return clamp01(x);
+  if (x <= first.x) return clamp01(first.y);
+  if (x >= last.x) return clamp01(last.y);
+
+  if (n === 2) {
+    const t = (x - first.x) / Math.max(1e-5, last.x - first.x);
+    return clamp01(first.y + t * (last.y - first.y));
+  }
+
+  const dx: number[] = [];
+  const dy: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = sorted[i];
+    const p1 = sorted[i + 1];
+    if (!p0 || !p1) continue;
+    const h = Math.max(1e-5, p1.x - p0.x);
+    dx.push(h);
+    dy.push(p1.y - p0.y);
+    slope.push((p1.y - p0.y) / h);
+  }
+
+  const tangents = new Float32Array(n);
+  tangents[0] = slope[0] ?? 0;
+  tangents[n - 1] = slope[n - 2] ?? 0;
+  for (let i = 1; i < n - 1; i++) {
+    const s0 = slope[i - 1] ?? 0;
+    const s1 = slope[i] ?? 0;
+    if (s0 * s1 <= 0) {
+      tangents[i] = 0;
+    } else {
+      const h0 = dx[i - 1] ?? 1;
+      const h1 = dx[i] ?? 1;
+      const w1 = 2 * h1 + h0;
+      const w2 = h1 + 2 * h0;
+      tangents[i] = (w1 + w2) / (w1 / s0 + w2 / s1);
+    }
+  }
+
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = sorted[i];
+    const p1 = sorted[i + 1];
+    if (p0 && p1 && x >= p0.x && x <= p1.x) {
+      const h = dx[i] ?? 1;
+      const t = (x - p0.x) / h;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1;
+      const h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2;
+      const h11 = t3 - t2;
+      const val =
+        h00 * p0.y + h10 * h * (tangents[i] ?? 0) + h01 * p1.y + h11 * h * (tangents[i + 1] ?? 0);
+      return clamp01(val);
+    }
+  }
+  return clamp01(x);
+}
+
 function buildCurveLut(points: readonly CurvePoint[]): Float32Array {
   const lut = new Float32Array(256);
   if (points.length < 2) {
@@ -18,30 +87,8 @@ function buildCurveLut(points: readonly CurvePoint[]): Float32Array {
     return lut;
   }
   const sorted = [...points].sort((a, b) => a.x - b.x);
-  const first = sorted[0] ?? { x: 0, y: 0 };
-  const last = sorted[sorted.length - 1] ?? { x: 1, y: 1 };
-
   for (let i = 0; i < 256; i++) {
-    const x = i / 255;
-    if (x <= first.x) {
-      lut[i] = clamp01(first.y);
-      continue;
-    }
-    if (x >= last.x) {
-      lut[i] = clamp01(last.y);
-      continue;
-    }
-    let val = x;
-    for (let j = 0; j < sorted.length - 1; j++) {
-      const p0 = sorted[j];
-      const p1 = sorted[j + 1];
-      if (p0 && p1 && x >= p0.x && x <= p1.x) {
-        const t = (x - p0.x) / Math.max(1e-5, p1.x - p0.x);
-        val = p0.y + t * (p1.y - p0.y);
-        break;
-      }
-    }
-    lut[i] = clamp01(val);
+    lut[i] = evaluateMonotoneCurve(sorted, i / 255);
   }
   return lut;
 }
@@ -316,6 +363,180 @@ export function processImageDataInPlace(imageData: ImageData, params: EditParams
       data[idx + 2] = Math.round(b * 255);
     }
   }
+
+  applySpatialDetailInPlace(
+    imageData,
+    params.detail.clarity,
+    params.detail.sharpen,
+    params.detail.noiseReduction,
+  );
+}
+
+function boxBlurSeparable(
+  src: Uint8ClampedArray,
+  w: number,
+  h: number,
+  radius: number,
+): Uint8ClampedArray {
+  const len = w * h * 4;
+  const horiz = new Uint8ClampedArray(len);
+  const out = new Uint8ClampedArray(len);
+  const stride = w * 4;
+
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * stride;
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(w - 1, x + radius);
+      const cnt = x1 - x0 + 1;
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      for (let nx = x0; nx <= x1; nx++) {
+        const o = rowOff + nx * 4;
+        sr += src[o] ?? 0;
+        sg += src[o + 1] ?? 0;
+        sb += src[o + 2] ?? 0;
+      }
+      const o = rowOff + x * 4;
+      horiz[o] = Math.round(sr / cnt);
+      horiz[o + 1] = Math.round(sg / cnt);
+      horiz[o + 2] = Math.round(sb / cnt);
+      horiz[o + 3] = src[o + 3] ?? 255;
+    }
+  }
+
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(h - 1, y + radius);
+    const cnt = y1 - y0 + 1;
+    for (let x = 0; x < w; x++) {
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      for (let ny = y0; ny <= y1; ny++) {
+        const o = ny * stride + x * 4;
+        sr += horiz[o] ?? 0;
+        sg += horiz[o + 1] ?? 0;
+        sb += horiz[o + 2] ?? 0;
+      }
+      const o = y * stride + x * 4;
+      out[o] = Math.round(sr / cnt);
+      out[o + 1] = Math.round(sg / cnt);
+      out[o + 2] = Math.round(sb / cnt);
+      out[o + 3] = horiz[o + 3] ?? 255;
+    }
+  }
+
+  return out;
+}
+
+export function applySpatialDetailInPlace(
+  imageData: ImageData,
+  clarity: number,
+  sharpen: number,
+  noiseReduction: number,
+): void {
+  if (Math.abs(clarity) < 0.5 && Math.abs(sharpen) < 0.5 && Math.abs(noiseReduction) < 0.5) {
+    return;
+  }
+  const { data, width: w, height: h } = imageData;
+  if (w < 3 || h < 3) return;
+  const stride = w * 4;
+
+  // 1. Edge-preserving noise reduction
+  if (noiseReduction >= 0.5) {
+    const orig = new Uint8ClampedArray(data);
+    const nrAmt = Math.min(0.9, Math.max(0, noiseReduction / 100));
+    const sigmaSq = 324 + noiseReduction * 6;
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - 1);
+      const y1 = Math.min(h - 1, y + 1);
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.max(0, x - 1);
+        const x1 = Math.min(w - 1, x + 1);
+        const cOff = y * stride + x * 4;
+        const cr = orig[cOff] ?? 0;
+        const cg = orig[cOff + 1] ?? 0;
+        const cb = orig[cOff + 2] ?? 0;
+        let wr = 0;
+        let wg = 0;
+        let wb = 0;
+        let wsum = 0;
+        for (let ny = y0; ny <= y1; ny++) {
+          for (let nx = x0; nx <= x1; nx++) {
+            const nOff = ny * stride + nx * 4;
+            const nrv = orig[nOff] ?? 0;
+            const ngv = orig[nOff + 1] ?? 0;
+            const nbv = orig[nOff + 2] ?? 0;
+            const dr = nrv - cr;
+            const dg = ngv - cg;
+            const db = nbv - cb;
+            const weight = 1 / (1 + (dr * dr + dg * dg + db * db) / sigmaSq);
+            wr += nrv * weight;
+            wg += ngv * weight;
+            wb += nbv * weight;
+            wsum += weight;
+          }
+        }
+        const inv = 1 / Math.max(1e-5, wsum);
+        data[cOff] = Math.min(255, Math.max(0, Math.round(cr * (1 - nrAmt) + wr * inv * nrAmt)));
+        data[cOff + 1] = Math.min(
+          255,
+          Math.max(0, Math.round(cg * (1 - nrAmt) + wg * inv * nrAmt)),
+        );
+        data[cOff + 2] = Math.min(
+          255,
+          Math.max(0, Math.round(cb * (1 - nrAmt) + wb * inv * nrAmt)),
+        );
+      }
+    }
+  }
+
+  // 2. Clarity (large-radius midtone local contrast)
+  if (Math.abs(clarity) >= 0.5) {
+    const orig = new Uint8ClampedArray(data);
+    const radius = Math.min(6, Math.max(2, Math.round(Math.max(w, h) / 320)));
+    const blurred = boxBlurSeparable(orig, w, h, radius);
+    const clarityAmt = (clarity / 100) * 0.75;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = (orig[i] ?? 0) / 255;
+      const g = (orig[i + 1] ?? 0) / 255;
+      const b = (orig[i + 2] ?? 0) / 255;
+      const lum = clamp01(0.299 * r + 0.587 * g + 0.114 * b);
+      const midtoneW = Math.max(0.2, 4 * lum * (1 - lum));
+      const gain = clarityAmt * midtoneW;
+      for (let c = 0; c < 3; c++) {
+        const v = orig[i + c] ?? 0;
+        const bv = blurred[i + c] ?? 0;
+        data[i + c] = Math.min(255, Math.max(0, Math.round(v + (v - bv) * gain)));
+      }
+    }
+  }
+
+  // 3. Sharpen (fine 3x3 unsharp mask)
+  if (sharpen >= 0.5) {
+    const orig = new Uint8ClampedArray(data);
+    const sharpAmt = (sharpen / 100) * 1.15;
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * stride + x * 4;
+        for (let c = 0; c < 3; c++) {
+          const center = orig[idx + c] ?? 0;
+          const avg =
+            ((orig[idx - 4 + c] ?? 0) +
+              (orig[idx + 4 + c] ?? 0) +
+              (orig[idx - stride + c] ?? 0) +
+              (orig[idx + stride + c] ?? 0)) *
+            0.25;
+          data[idx + c] = Math.min(
+            255,
+            Math.max(0, Math.round(center + (center - avg) * sharpAmt)),
+          );
+        }
+      }
+    }
+  }
 }
 
 export function renderGeometryToCanvas(
@@ -334,7 +555,7 @@ export function renderGeometryToCanvas(
   const rect = applyCropRect ? params.crop.rect : { x: 0, y: 0, width: 1, height: 1 };
   const cropW = Math.max(1, baseW * rect.width);
   const cropH = Math.max(1, baseH * rect.height);
-  const scale = Math.min(1, maxEdge / Math.max(cropW, cropH));
+  const scale = maxEdge > 0 ? Math.min(1, maxEdge / Math.max(cropW, cropH)) : 1;
 
   const outW = Math.max(1, Math.round(cropW * scale));
   const outH = Math.max(1, Math.round(cropH * scale));
@@ -348,14 +569,22 @@ export function renderGeometryToCanvas(
   ctx.clearRect(0, 0, outW, outH);
   ctx.translate(outW / 2, outH / 2);
 
-  if (applyCropRect && Math.abs(params.crop.straightenDeg) > 0.05) {
-    ctx.rotate((params.crop.straightenDeg * Math.PI) / 180);
+  if (applyCropRect) {
+    ctx.translate(
+      (0.5 - (rect.x + rect.width / 2)) * baseW * scale,
+      (0.5 - (rect.y + rect.height / 2)) * baseH * scale,
+    );
   }
 
-  ctx.translate(
-    (0.5 - (rect.x + rect.width / 2)) * baseW * scale,
-    (0.5 - (rect.y + rect.height / 2)) * baseH * scale,
-  );
+  // Always preview straightenDeg (even on Crop tab) with inscribed auto-zoom to eliminate corner voids
+  if (Math.abs(params.crop.straightenDeg) >= 0.05) {
+    const rad = (params.crop.straightenDeg * Math.PI) / 180;
+    const aspect = Math.max(baseW / Math.max(1, baseH), baseH / Math.max(1, baseW));
+    const zoom = Math.max(1, Math.abs(Math.cos(rad)) + Math.abs(Math.sin(rad)) * aspect);
+    ctx.scale(zoom, zoom);
+    ctx.rotate(rad);
+  }
+
   ctx.rotate((rotTurns * Math.PI) / 2);
   ctx.scale(params.crop.flipH ? -1 : 1, params.crop.flipV ? -1 : 1);
 
@@ -392,7 +621,7 @@ export function applyRetouchToImageData(imageData: ImageData, ops: readonly Reto
         rx1 = Math.min(width - 1, sxC + ri);
         ry1 = Math.min(height - 1, syC + ri);
       } else {
-        const spread = Math.ceil(r * 1.4);
+        const spread = Math.ceil(r * 1.65);
         rx0 = Math.max(0, cx - spread);
         ry0 = Math.max(0, cy - spread);
         rx1 = Math.min(width - 1, cx + spread);
@@ -408,6 +637,17 @@ export function applyRetouchToImageData(imageData: ImageData, ops: readonly Reto
       roi = { rx0, ry0, rw, rh, buf: roiBuf };
     }
 
+    const sampleRoi = (
+      curRoi: { rx0: number; ry0: number; rw: number; rh: number; buf: Uint8ClampedArray },
+      sxf: number,
+      syf: number,
+    ): [number, number, number] => {
+      const sx = Math.min(curRoi.rx0 + curRoi.rw - 1, Math.max(curRoi.rx0, Math.round(sxf)));
+      const sy = Math.min(curRoi.ry0 + curRoi.rh - 1, Math.max(curRoi.ry0, Math.round(syf)));
+      const sIdx = ((sy - curRoi.ry0) * curRoi.rw + (sx - curRoi.rx0)) * 4;
+      return [curRoi.buf[sIdx] ?? 0, curRoi.buf[sIdx + 1] ?? 0, curRoi.buf[sIdx + 2] ?? 0];
+    };
+
     for (let dy = -ri; dy <= ri; dy++) {
       for (let dx = -ri; dx <= ri; dx++) {
         const px = cx + dx;
@@ -415,32 +655,60 @@ export function applyRetouchToImageData(imageData: ImageData, ops: readonly Reto
         if (px < 0 || py < 0 || px >= width || py >= height) continue;
         const dist = Math.hypot(dx, dy);
         if (dist > r) continue;
-        const w = 1 - dist / r;
+        const t = 1 - dist / r;
+        const w = t * t * (3 - 2 * t);
         const idx = (py * width + px) * 4;
 
         if (op.kind === "redEye") {
           const pr = data[idx] ?? 0;
           const pg = data[idx + 1] ?? 0;
           const pb = data[idx + 2] ?? 0;
-          if (pr > pg * 1.35 && pr > pb * 1.35) {
-            const target = (pg + pb) * 0.5;
-            data[idx] = Math.round(pr * (1 - w) + target * w);
+          if (pr > pg * 1.28 && pr > pb * 1.28 && pr > 45 && !(pg > 190 && pb > 190)) {
+            const pupil = Math.min(85, (pg + pb) * 0.28);
+            const blend = w * 0.92;
+            data[idx] = Math.round(pr * (1 - blend) + pupil * blend);
+            data[idx + 1] = Math.round(pg * (1 - blend * 0.5) + pupil * (blend * 0.5));
+            data[idx + 2] = Math.round(pb * (1 - blend * 0.5) + pupil * (blend * 0.5));
           }
+        } else if (roi && op.kind === "spotHeal") {
+          const ringR = r * 1.25;
+          let hr = 0;
+          let hg = 0;
+          let hb = 0;
+          if (dist < 0.75) {
+            for (let k = 0; k < 8; k++) {
+              const ang = (k / 8) * Math.PI * 2;
+              const [sr, sg, sb] = sampleRoi(
+                roi,
+                cx + Math.cos(ang) * ringR,
+                cy + Math.sin(ang) * ringR,
+              );
+              hr += sr;
+              hg += sg;
+              hb += sb;
+            }
+            hr /= 8;
+            hg /= 8;
+            hb /= 8;
+          } else {
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const radialDist = r * 1.15 + (r - dist) * 0.28;
+            const [mr, mg, mb] = sampleRoi(roi, cx + ux * radialDist, cy + uy * radialDist);
+            const [or, og, ob] = sampleRoi(roi, cx - ux * ringR, cy - uy * ringR);
+            const oppW = (1 - dist / r) * 0.35;
+            hr = mr * (1 - oppW) + or * oppW;
+            hg = mg * (1 - oppW) + og * oppW;
+            hb = mb * (1 - oppW) + ob * oppW;
+          }
+          data[idx] = Math.round((data[idx] ?? 0) * (1 - w) + hr * w);
+          data[idx + 1] = Math.round((data[idx + 1] ?? 0) * (1 - w) + hg * w);
+          data[idx + 2] = Math.round((data[idx + 2] ?? 0) * (1 - w) + hb * w);
         } else if (roi) {
-          const sx =
-            op.kind === "clone"
-              ? Math.min(roi.rx0 + roi.rw - 1, Math.max(roi.rx0, sxC + dx))
-              : Math.min(roi.rx0 + roi.rw - 1, Math.max(roi.rx0, Math.round(cx + dx * 1.4)));
-          const sy =
-            op.kind === "clone"
-              ? Math.min(roi.ry0 + roi.rh - 1, Math.max(roi.ry0, syC + dy))
-              : Math.min(roi.ry0 + roi.rh - 1, Math.max(roi.ry0, Math.round(cy + dy * 1.4)));
-          const sIdx = ((sy - roi.ry0) * roi.rw + (sx - roi.rx0)) * 4;
-          for (let c = 0; c < 3; c++) {
-            data[idx + c] = Math.round(
-              (data[idx + c] ?? 0) * (1 - w) + (roi.buf[sIdx + c] ?? 0) * w,
-            );
-          }
+          const [sr, sg, sb] = sampleRoi(roi, sxC + dx, syC + dy);
+          data[idx] = Math.round((data[idx] ?? 0) * (1 - w) + sr * w);
+          data[idx + 1] = Math.round((data[idx + 1] ?? 0) * (1 - w) + sg * w);
+          data[idx + 2] = Math.round((data[idx + 2] ?? 0) * (1 - w) + sb * w);
         }
       }
     }
@@ -454,25 +722,44 @@ export function drawMarkupLayersOnContext(
   layers: readonly MarkupLayer[],
   selectedId: string | null = null,
 ): void {
+  const dimScale = Math.max(0.25, Math.max(width, height) / 1280);
   for (const layer of layers) {
     ctx.save();
     ctx.globalAlpha = layer.opacity;
     ctx.strokeStyle = layer.color;
     ctx.fillStyle = layer.color;
-    ctx.lineWidth = layer.strokeWidth;
+    const strokeW = Math.max(1, layer.strokeWidth * dimScale);
+    ctx.lineWidth = strokeW;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
+    let selX = layer.x * width;
+    let selY = layer.y * height;
+    let selW = layer.width * width;
+    let selH = layer.height * height;
+
     if (layer.kind === "pen" || layer.kind === "highlighter") {
       if (layer.points.length > 0) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
         ctx.beginPath();
         layer.points.forEach((pt, idx) => {
           const px = pt.x * width;
           const py = pt.y * height;
+          minX = Math.min(minX, px);
+          minY = Math.min(minY, py);
+          maxX = Math.max(maxX, px);
+          maxY = Math.max(maxY, py);
           if (idx === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         });
         ctx.stroke();
+        selX = minX;
+        selY = minY;
+        selW = Math.max(16, maxX - minX);
+        selH = Math.max(16, maxY - minY);
       }
     } else if (layer.kind === "line" || layer.kind === "arrow") {
       const x0 = layer.x * width;
@@ -486,7 +773,7 @@ export function drawMarkupLayersOnContext(
 
       if (layer.kind === "arrow") {
         const ang = Math.atan2(y1 - y0, x1 - x0);
-        const head = Math.max(12, layer.strokeWidth * 2.4);
+        const head = Math.max(12 * dimScale, strokeW * 2.4);
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x1 + Math.cos(ang + 2.6) * head, y1 + Math.sin(ang + 2.6) * head);
@@ -494,8 +781,16 @@ export function drawMarkupLayersOnContext(
         ctx.lineTo(x1 + Math.cos(ang - 2.6) * head, y1 + Math.sin(ang - 2.6) * head);
         ctx.stroke();
       }
+      selX = Math.min(x0, x1);
+      selY = Math.min(y0, y1);
+      selW = Math.max(16, Math.abs(x1 - x0));
+      selH = Math.max(16, Math.abs(y1 - y0));
     } else if (layer.kind === "rect") {
       ctx.strokeRect(layer.x * width, layer.y * height, layer.width * width, layer.height * height);
+      selX = Math.min(layer.x, layer.x + layer.width) * width;
+      selY = Math.min(layer.y, layer.y + layer.height) * height;
+      selW = Math.abs(layer.width * width);
+      selH = Math.abs(layer.height * height);
     } else if (layer.kind === "ellipse") {
       const cx = (layer.x + layer.width * 0.5) * width;
       const cy = (layer.y + layer.height * 0.5) * height;
@@ -504,11 +799,19 @@ export function drawMarkupLayersOnContext(
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
+      selX = Math.min(layer.x, layer.x + layer.width) * width;
+      selY = Math.min(layer.y, layer.y + layer.height) * height;
+      selW = Math.abs(layer.width * width);
+      selH = Math.abs(layer.height * height);
     } else if (layer.kind === "text") {
-      const fontSize = layer.fontSize ?? 28;
+      const fontSize = (layer.fontSize ?? 28) * dimScale;
+      const text = layer.text ?? "Teks";
       ctx.font = `600 ${fontSize}px Inter, "Segoe UI", sans-serif`;
       ctx.textBaseline = "top";
-      ctx.fillText(layer.text ?? "Teks", layer.x * width, layer.y * height);
+      ctx.fillText(text, layer.x * width, layer.y * height);
+      const m = ctx.measureText(text);
+      selW = Math.max(24, m.width);
+      selH = Math.max(fontSize * 1.15, 24);
     }
 
     if (selectedId === layer.id) {
@@ -516,13 +819,57 @@ export function drawMarkupLayersOnContext(
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = "#4C8DFF";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(
-        layer.x * width - 4,
-        layer.y * height - 4,
-        Math.max(24, layer.width * width) + 8,
-        Math.max(24, layer.height * height) + 8,
-      );
+      ctx.strokeRect(selX - 4, selY - 4, Math.max(16, selW) + 8, Math.max(16, selH) + 8);
     }
     ctx.restore();
   }
+}
+
+export function renderFullEditToCanvas(
+  sourceImg: HTMLImageElement,
+  params: EditParams,
+  maxEdge = 4096,
+): HTMLCanvasElement {
+  const work = document.createElement("canvas");
+  renderGeometryToCanvas(sourceImg, work, params, true, maxEdge);
+  const w = work.width;
+  const h = work.height;
+  const ctx = work.getContext("2d", { willReadFrequently: true });
+  if (!ctx || w === 0 || h === 0) return work;
+
+  const imgData = ctx.getImageData(0, 0, w, h);
+  processImageDataInPlace(imgData, params);
+  applyRetouchToImageData(imgData, params.retouch);
+  ctx.putImageData(imgData, 0, 0);
+  drawMarkupLayersOnContext(ctx, w, h, params.markup, null);
+
+  if (params.resize.enabled && params.resize.width > 0 && params.resize.height > 0) {
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(params.resize.width));
+    out.height = Math.max(1, Math.round(params.resize.height));
+    const octx = out.getContext("2d");
+    if (octx) {
+      octx.imageSmoothingEnabled = params.resize.resample !== "nearest";
+      octx.imageSmoothingQuality = params.resize.resample === "bilinear" ? "medium" : "high";
+      octx.drawImage(work, 0, 0, out.width, out.height);
+      return out;
+    }
+  }
+  return work;
+}
+
+export async function renderFullEditToBlob(
+  sourceImg: HTMLImageElement,
+  params: EditParams,
+  format: "jpeg" | "png" | "webp",
+  quality: number,
+): Promise<{ blob: Blob; width: number; height: number }> {
+  const canvas = renderFullEditToCanvas(sourceImg, params, 4096);
+  const mime = format === "png" ? "image/png" : format === "webp" ? "image/webp" : "image/jpeg";
+  const q = format === "png" ? undefined : Math.min(1, Math.max(0.1, quality / 100));
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, mime, q));
+  if (!blob) {
+    throw new Error("Gagal merender gambar ekspor");
+  }
+  return { blob, width: canvas.width, height: canvas.height };
 }

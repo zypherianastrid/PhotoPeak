@@ -8,6 +8,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::error::{AppError, AppResult};
+use crate::library::indexer::is_supported_video;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -101,7 +102,7 @@ pub fn get_or_create_thumbnail(
         .and_then(|e| e.to_str())
         .map(|e| e.to_ascii_lowercase())
         .unwrap_or_default();
-    if ext == "svg" {
+    if ext == "svg" || is_supported_video(source_path) {
         return Ok(source_path.to_path_buf());
     }
 

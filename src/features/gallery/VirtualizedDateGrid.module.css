@@ -170,6 +170,24 @@
   color: #ff5c7c;
 }
 
+.videoBadge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(14, 16, 22, 0.78);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
 .tileLabel {
   position: absolute;
   left: 0;

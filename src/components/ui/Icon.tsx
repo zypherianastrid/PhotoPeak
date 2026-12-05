@@ -49,7 +49,14 @@ export type IconName =
   | "check-circle"
   | "sparkles"
   | "layers"
-  | "palette";
+  | "palette"
+  | "video"
+  | "volume"
+  | "volume-off"
+  | "repeat"
+  | "camera"
+  | "skip-back"
+  | "skip-forward";
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   grid: (
@@ -153,6 +160,46 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <circle cx="9" cy="5.7" r="0.8" fill="currentColor" />
       <circle cx="11.8" cy="7.2" r="0.8" fill="currentColor" />
       <circle cx="5.9" cy="10.2" r="0.8" fill="currentColor" />
+    </>
+  ),
+  video: (
+    <>
+      <rect x="2" y="4.5" width="9.5" height="9" rx="1.8" />
+      <path d="M11.5 7.5L16 5v8l-4.5-2.5z" />
+    </>
+  ),
+  volume: (
+    <>
+      <path d="M3 7h3l4-3.5v11L6 11H3z" />
+      <path d="M12.5 6.5a4 4 0 010 5M14.5 4.5a6.5 6.5 0 010 9" />
+    </>
+  ),
+  "volume-off": (
+    <>
+      <path d="M3 7h3l4-3.5v11L6 11H3z" />
+      <path d="M12.5 6.5l3.5 5M16 6.5l-3.5 5" />
+    </>
+  ),
+  repeat: (
+    <>
+      <path d="M13.5 4.5H5.5a3 3 0 00-3 3v1.5M4.5 13.5h8a3 3 0 003-3V9" />
+      <path d="M11.5 2.5l2 2-2 2M6.5 11.5l-2 2 2 2" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M2.5 6h3l1.2-2h4.6l1.2 2h3v8.5h-13z" />
+      <circle cx="9" cy="10" r="2.5" />
+    </>
+  ),
+  "skip-back": (
+    <>
+      <path d="M4 4.5v9M14 4.5L7.5 9 14 13.5z" />
+    </>
+  ),
+  "skip-forward": (
+    <>
+      <path d="M14 4.5v9M4 4.5L10.5 9 4 13.5z" />
     </>
   ),
 };

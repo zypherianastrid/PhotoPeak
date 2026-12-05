@@ -1,12 +1,64 @@
-# PhotoPeak
+<div align="center">
+  <img src="src-tauri/icons/128x128.png" alt="VideoPeak / MediaPeak Icon" width="96" height="96" />
+  <h1>VideoPeak (MediaPeak)</h1>
+  <p>
+    <strong>Modern, fast, and lightweight Photo &amp; Video Viewer, Advanced Video Player, and Non-Destructive Photo Editor for 64-bit Windows 10 &amp; 11</strong>
+  </p>
 
-**Modern, fast, and lightweight Photo Viewer & Non-Destructive Photo Editor for 64-bit Windows 10 & 11** built with **Tauri 2**, **Rust**, **React 19**, **TypeScript**, and **Zustand**.
+  <p>
+    <a href="https://github.com/zypherianastrid/VideoPeak/releases">
+      <img src="https://img.shields.io/badge/version-0.2.0-2563eb.svg?style=for-the-badge" alt="Version 0.2.0" />
+    </a>
+    <a href="https://github.com/zypherianastrid/VideoPeak/releases">
+      <img src="https://img.shields.io/badge/platform-Windows%20x64-0ea5e9.svg?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows x64" />
+    </a>
+    <a href="#tech-stack--architecture">
+      <img src="https://img.shields.io/badge/Tauri%202-FFC131?style=for-the-badge&logo=tauri&logoColor=black" alt="Tauri 2" />
+    </a>
+    <a href="#tech-stack--architecture">
+      <img src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
+    </a>
+    <a href="#tech-stack--architecture">
+      <img src="https://img.shields.io/badge/React%2019-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19" />
+    </a>
+    <a href="#tech-stack--architecture">
+      <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+    </a>
+  </p>
 
-[![Version](https://img.shields.io/badge/version-0.1.1-2563eb.svg)](https://github.com/zypherianastrid/PhotoPeak/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0ea5e9.svg)](https://github.com/zypherianastrid/PhotoPeak/releases)
-[![Stack](https://img.shields.io/badge/stack-Tauri%202%20%C2%B7%20Rust%20%C2%B7%20React%2019-16a34a.svg)](#tech-stack--architecture)
+  <p>
+    <a href="https://github.com/zypherianastrid/VideoPeak/releases/latest">
+      <strong>Download Installer: MediaPeak_0.2.0_x64-setup.exe</strong>
+    </a>
+    &nbsp;|&nbsp;
+    <a href="https://github.com/zypherianastrid/VideoPeak/releases">
+      <strong>All GitHub Releases</strong>
+    </a>
+  </p>
+</div>
 
-> **Download Installer:** Grab [`PhotoPeak_0.1.1_x64-setup.exe`](https://github.com/zypherianastrid/PhotoPeak/releases/latest) (NSIS 64-bit Setup with PhotoPeak icon & automatic Windows image file associations) from **[GitHub Releases](https://github.com/zypherianastrid/PhotoPeak/releases)**.
+> **Download Installer:** Grab [`MediaPeak_0.2.0_x64-setup.exe`](https://github.com/zypherianastrid/VideoPeak/releases/latest) (NSIS 64-bit Setup with MediaPeak icon & automatic Windows image + video file associations) or `MediaPeak_0.2.0_x64_en-US.msi` from **[GitHub Releases](https://github.com/zypherianastrid/VideoPeak/releases)**.
+
+---
+
+## Tech Stack & Architecture
+
+<div align="center">
+  <img src="https://skillicons.dev/icons?i=tauri,rust,react,ts,vite,sqlite,css,py" alt="Tech Stack Icons" />
+</div>
+
+<br />
+
+| Layer | Technology | Icon | Role in VideoPeak (MediaPeak) |
+| :--- | :--- | :---: | :--- |
+| **Desktop Shell & IPC** | **Tauri 2** | ![Tauri](https://img.shields.io/badge/-Tauri%202-FFC131?style=flat-square&logo=tauri&logoColor=black) | Lightweight WebView2 shell, custom `mediapeak://` protocol with HTTP `206` Range video streaming, Win32 DWM & file associations |
+| **Native Backend & Imaging** | **Rust** | ![Rust](https://img.shields.io/badge/-Rust-000000?style=flat-square&logo=rust&logoColor=white) | Multi-threaded folder indexing (`walkdir`, `notify`), parallel thumbnailing (`rayon`), EXIF parsing, non-destructive image pipeline (`image`, `fast_image_resize`) |
+| **Frontend UI** | **React 19** | ![React](https://img.shields.io/badge/-React%2019-20232A?style=flat-square&logo=react&logoColor=61DAFB) | Custom zero-native-control UI design system, virtualized gallery grid, floating photo viewer, and advanced video player |
+| **Type Safety** | **TypeScript** | ![TypeScript](https://img.shields.io/badge/-TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) | Strict typing (`strict`, `exactOptionalPropertyTypes`), zero `any` policy across stores, adapters, and components |
+| **State Management** | **Zustand** | ![Zustand](https://img.shields.io/badge/-Zustand-443E38?style=flat-square&logo=react&logoColor=white) | Reactive library, viewer, editor undo/redo history, theme, and persisted user settings (`mediapeak.*.v1`) |
+| **Database & Cache** | **SQLite** | ![SQLite](https://img.shields.io/badge/-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white) | `rusqlite` bundled media index, fast search/filtering, ratings, tags, and album management |
+| **Bundler & Styling** | **Vite & CSS Modules** | ![Vite](https://img.shields.io/badge/-Vite-646CFF?style=flat-square&logo=vite&logoColor=white) | Instant HMR dev server, scoped CSS Modules with Light / Dark / Windows Accent design tokens |
+| **E2E Verification** | **Python & Playwright** | ![Playwright](https://img.shields.io/badge/-Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white) | Automated browser & UI E2E verification (`tests/test_mediapeak_video.py`, `tests/test_editor_production.py`, `tests/test_tahap*.py`) |
 
 ---
 
@@ -18,29 +70,29 @@ Minimalist fullscreen canvas with 3 floating capsule cards, a standalone **Edit*
 
 | Light Mode (Default) | Dark Mode |
 | :---: | :---: |
-| ![PhotoPeak Viewer Light Mode](docs/screenshots/03-viewer-light.png) | ![PhotoPeak Viewer Dark Mode](docs/screenshots/04-viewer-dark.png) |
+| ![MediaPeak Viewer Light Mode](docs/screenshots/03-viewer-light.png) | ![MediaPeak Viewer Dark Mode](docs/screenshots/04-viewer-dark.png) |
 
 ### Photo Info & EXIF Panel
 
 Toggle with `I` or the Info icon to inspect resolution, file size, camera/lens metadata, GPS coordinates, RGB histogram, star ratings, and custom tags.
 
-![PhotoPeak Viewer Info Panel](docs/screenshots/05-viewer-info-panel.png)
+![MediaPeak Viewer Info Panel](docs/screenshots/05-viewer-info-panel.png)
 
-### Collection & Multi-Extension Filter
+### Collection & Multi-Extension Filter (`Semua / Foto / Video`)
 
-High-speed virtualized date-grouped photo grid with paginated batching (100 photos per load with *"Tampilkan 100 foto lainnya"*), single-click open to Viewer, long-press multi-selection, and multi-select extension filtering (`JPG`, `PNG`, `WEBP`, `AVIF`, `SVG`, and more).
+High-speed virtualized date-grouped media grid with paginated batching, `Semua / Foto / Video` media type filter, video badges, single-click open to Viewer/VideoPlayer, long-press multi-selection, and multi-select extension filtering (`JPG`, `PNG`, `WEBP`, `AVIF`, `SVG`, `MP4`, `MKV`, `WEBM`, and more).
 
 | Collection (Light Mode) | Collection Dark + Extension Filter |
 | :---: | :---: |
-| ![PhotoPeak Collection Light Mode](docs/screenshots/01-collection-light.png) | ![PhotoPeak Collection Dark Filter](docs/screenshots/02-collection-dark-filter.png) |
+| ![MediaPeak Collection Light Mode](docs/screenshots/01-collection-light.png) | ![MediaPeak Collection Dark Filter](docs/screenshots/02-collection-dark-filter.png) |
 
 ### Non-Destructive Photo Editor
 
-Interactive side-by-side split comparison, one-click Auto Enhance & Auto White Balance, RGB Tone Curve, HSL sliders, 18 built-in filter presets, Crop & Straighten, Markup annotations, Retouch, and Batch Export.
+Interactive side-by-side split comparison, one-click Auto Enhance & Auto White Balance, RGB Tone Curve, Clarity/Sharpen/NR, 18 built-in filter presets, Crop & Straighten with auto-zoom, Markup annotations with Rust glyph text rendering, Spot Heal & Red-Eye Retouch, Post-crop Resize, and Batch Export.
 
 | Adjustments & Split Compare | Filter Presets |
 | :---: | :---: |
-| ![PhotoPeak Editor Adjust](docs/screenshots/06-editor-adjust.png) | ![PhotoPeak Editor Filters](docs/screenshots/07-editor-filters.png) |
+| ![MediaPeak Editor Adjust](docs/screenshots/06-editor-adjust.png) | ![MediaPeak Editor Filters](docs/screenshots/07-editor-filters.png) |
 
 ### Folder Management & Dynamic Windows Appearance
 
@@ -48,33 +100,26 @@ Scan the entire PC or manage individual folders, switch Light / Dark / System th
 
 | Folders | Appearance & Settings |
 | :---: | :---: |
-| ![PhotoPeak Folders](docs/screenshots/08-folders.png) | ![PhotoPeak Settings](docs/screenshots/09-settings.png) |
+| ![MediaPeak Folders](docs/screenshots/08-folders.png) | ![MediaPeak Settings](docs/screenshots/09-settings.png) |
 
 ---
 
 ## Key Features
 
-- **Minimalist Floating Viewer:**
-  - Fullscreen photo stage with 3 separated top cards (`< Koleksi`, centered photo title/metadata, action icons pill) plus a standalone primary **Edit** pill.
-  - Smooth zoom state machine: Zoom In hides all overlay controls; Zoom Out immediately restores them; Zoom In hides them again.
-  - Pure transparent rendering without checkerboard boxes or borders around `.png`, `.svg`, `.webp`, etc.
-  - Slideshow playback (`fade` / `slide`), lossless orientation saving, copy to clipboard, set as Windows desktop wallpaper, print, and export.
+- **Multi-Extension Video Player & Mode Video Lanjutan:**
+  - Native HTTP `206` Partial Content range streaming via `mediapeak://` for **15 video formats**: `.mp4`, `.m4v`, `.webm`, `.mkv`, `.mov`, `.avi`, `.wmv`, `.flv`, `.ogv`, `.3gp`, `.ts`, `.mts`, `.m2ts`, `.mpg`, `.mpeg`.
+  - Custom frameless playback controls: Play/Pause, Seek bar with timecode, Volume & Mute, Prev/Next media navigation, Favorite toggle, Info panel (`ViewerInfoPanel`), Fullscreen, and Picture-in-Picture (`PiP`).
+  - **Mode Video Lanjutan (`V`):** Frame-by-frame step (`1/30s`), playback speed (`0.25×` – `4×`), `requestAnimationFrame` frame-accurate **A–B Loop** with automatic `[A, B]` ordering, Web Audio `GainNode` **Audio Boost (`0%–200%`)**, live Brightness/Contrast/Saturation sliders, stage-aware `90°`/`270°` Rotate & Flip, rotated/filtered **PNG Frame Capture**, and external system player fallback for unsupported codecs.
+- **Minimalist Floating Photo Viewer:**
+  - Fullscreen photo stage with 3 separated top cards (`< Koleksi`, centered title/metadata, action icons pill) plus a standalone primary **Edit** pill.
+  - Smooth zoom state machine, transparent asset rendering, slideshow playback (`fade` / `slide`), lossless orientation saving, copy to clipboard, set as Windows desktop wallpaper, print, and export.
 - **High-Performance Virtualized Library:**
-  - Smooth rendering for thousands of photos via row-virtualized date grouping and native disk thumbnail caching.
-  - Paginated Koleksi view (100 items initial render + *"Tampilkan 100 foto lainnya"* button).
-  - Single-click opens photo Viewer immediately; long-press (420ms) or Ctrl+Click enters multi-selection mode.
-  - Multi-extension filter + minimum star rating + instant filename/date/camera search.
-- **Windows Integration & Shell:**
-  - Instant splash-free startup (`visible: false` -> reveal ready frame in React) preventing white/black startup flashes.
-  - Live **Dynamic Windows Accent Color** automatically following Windows DWM/wallpaper accent color changes.
-  - Opening any file externally (e.g., from Windows Explorer) scans **only photos in the outer parent folder** (skipping nested subfolders) and opens the Viewer directly with Info panel closed.
-  - Registered Windows file associations via NSIS for **18 image formats**:
-    `.jpg`, `.jpeg`, `.jpe`, `.jfif`, `.png`, `.apng`, `.webp`, `.avif`, `.aviv`, `.gif`, `.bmp`, `.dib`, `.tif`, `.tiff`, `.ico`, `.svg`, `.tga`, `.qoi`.
-- **Non-Destructive Photo Editor:**
-  - **Potong (Crop & Transform):** Preset aspect ratios (`16:9`, `4:3`, `1:1`, etc.), straighten, rotate, flip.
-  - **Atur (Adjustments):** Auto Enhance, Auto WB, Exposure, Brightness, Contrast, Highlights, Shadows, Whites, Blacks, Saturation, Vibrance, RGB Tone Curve, Sharpen, Clarity, Vignette.
-  - **Filter:** 18 real-time color grading presets with intensity slider.
-  - **Markup, Retouch & Resize:** Non-destructive drawing, clone/heal retouch, batch export, undo/redo history, and split Before/After comparison.
+  - Smooth rendering for thousands of photos and videos via row-virtualized date grouping, `Semua / Foto / Video` quick filter, and native disk thumbnail caching.
+  - Registered Windows file associations via NSIS for **18 image formats** + **15 video formats**.
+- **Production-Ready Non-Destructive Photo Editor:**
+  - **Potong (Crop & Transform):** Preset & custom aspect ratios, live straighten with auto-zoom, rotate, flip.
+  - **Atur (Adjustments):** Auto Enhance, Auto WB, Exposure, Brightness, Contrast, Highlights, Shadows, Whites, Blacks, Saturation, Vibrance, RGB Tone Curve, Sharpen, Clarity, Noise Reduction, Vignette.
+  - **Filter, Markup, Retouch & Resize:** 18 color presets, scaled vector/text markup, Spot Heal & Red-Eye retouch, post-crop/rotate resize, `.mediapeak.json` sidecar (with `.photopeak.json` fallback), and EXIF preservation/stripping on export.
 
 ---
 
@@ -82,23 +127,20 @@ Scan the entire PC or manage individual folders, switch Light / Dark / System th
 
 | Context | Shortcut | Action |
 | :--- | :--- | :--- |
-| Viewer | `←` / `→` | Previous / Next photo |
+| Viewer | `←` / `→` | Previous / Next media |
 | Viewer | `+` / `-` | Zoom In (hide UI) / Zoom Out (reveal UI) |
 | Viewer | `0` / `1` | Fit to screen / 100% actual size |
 | Viewer | `R` / `Shift+R` | Rotate 90° CW / Reset transform |
 | Viewer | `I` | Toggle Info & EXIF panel |
-| Viewer | `E` | Enter Editor |
+| Viewer | `E` | Enter Photo Editor |
 | Viewer | `Space` / `F` | Slideshow / Fullscreen |
+| Video Player | `Space` / `K` | Play / Pause video |
+| Video Player | `J` / `L` or `←` / `→` | Seek -5s / +5s |
+| Video Player | `,` / `.` | Step backward / forward 1 frame |
+| Video Player | `M` / `V` | Mute / Toggle Mode Video Lanjutan |
+| Video Player | `[` / `]` | Set A–B Loop Start / End |
 | Editor | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
 | Editor | `Esc` | Exit back to Viewer (prompts if unsaved) |
-
----
-
-## Tech Stack & Architecture
-
-- **Desktop Runtime & Backend:** Tauri 2, Rust (`image`, `fast_image_resize`, `walkdir`, `rusqlite`/JSON index, Windows Win32 DWM/Explorer IPC)
-- **Frontend UI:** React 19, TypeScript (`strict`, `exactOptionalPropertyTypes`), Zustand, CSS Modules with design tokens (`Light` / `Dark` / `Windows Accent`)
-- **Automated Verification:** Python Playwright E2E suite covering all 14 stages (`tests/test_tahap1_*.py` – `tests/test_tahap14_*.py`)
 
 ---
 
@@ -124,12 +166,15 @@ npm run format:check
 npm run typecheck
 npm run lint
 npm run build
+cargo test --manifest-path src-tauri\Cargo.toml
+cargo clippy --manifest-path src-tauri\Cargo.toml -- -D warnings
 ```
 
 Run the Playwright E2E tests sequentially:
 
 ```powershell
-python tests/test_tahap14_viewer_floating_filter_sidebar.py
+python tests/test_mediapeak_video.py
+python tests/test_editor_production.py
 ```
 
 ### Build Windows x64 Installer
@@ -143,5 +188,5 @@ npm run tauri build
 ```
 
 Outputs are generated under:
-- `src-tauri/target/release/bundle/nsis/PhotoPeak_0.1.1_x64-setup.exe` (NSIS Setup 64-bit)
-- `src-tauri/target/release/bundle/msi/PhotoPeak_0.1.1_x64_en-US.msi` (MSI 64-bit)
+- `src-tauri/target/release/bundle/nsis/MediaPeak_0.2.0_x64-setup.exe` (NSIS Setup 64-bit)
+- `src-tauri/target/release/bundle/msi/MediaPeak_0.2.0_x64_en-US.msi` (MSI 64-bit)

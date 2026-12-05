@@ -1,9 +1,10 @@
-use std::fs;
+use std::fs::{self, File};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::error::{AppError, AppResult};
 use crate::library::db::LibraryDb;
-use crate::library::indexer::DEFAULT_THUMB_MAX_EDGE;
+use crate::library::indexer::{is_supported_video, DEFAULT_THUMB_MAX_EDGE};
 use crate::library::thumbnail::get_or_create_thumbnail;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +17,15 @@ pub enum ProtocolRoute {
 pub struct ProtocolPayload {
     pub mime_type: &'static str,
     pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ProtocolRangePayload {
+    pub status: u16,
+    pub mime_type: &'static str,
+    pub bytes: Vec<u8>,
+    pub content_range: Option<String>,
+    pub total_size: u64,
 }
 
 pub fn parse_protocol_route(uri_path: &str) -> Option<ProtocolRoute> {
@@ -58,6 +68,17 @@ pub fn mime_from_path(path: &Path) -> &'static str {
         Some("svg") => "image/svg+xml",
         Some("tga") => "image/x-tga",
         Some("qoi") => "image/qoi",
+        Some("mp4" | "m4v") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("mkv") => "video/x-matroska",
+        Some("mov") => "video/quicktime",
+        Some("avi") => "video/x-msvideo",
+        Some("wmv") => "video/x-ms-wmv",
+        Some("flv") => "video/x-flv",
+        Some("ogv") => "video/ogg",
+        Some("3gp") => "video/3gpp",
+        Some("ts" | "mts" | "m2ts") => "video/mp2t",
+        Some("mpg" | "mpeg") => "video/mpeg",
         _ => "application/octet-stream",
     }
 }
@@ -94,17 +115,75 @@ pub fn sniff_mime_from_bytes(bytes: &[u8]) -> Option<&'static str> {
     None
 }
 
-pub fn resolve_protocol_response(
+const MAX_RANGE_CHUNK_BYTES: u64 = 4 * 1024 * 1024;
+
+fn parse_byte_range(header: &str, total: u64) -> Option<(u64, u64)> {
+    let clean = header.trim();
+    let rest = clean.strip_prefix("bytes=")?;
+    let first_spec = rest.split(',').next()?.trim();
+    let (start_str, end_str) = first_spec.split_once('-')?;
+    if total == 0 {
+        return None;
+    }
+    if start_str.is_empty() {
+        let suffix = end_str.trim().parse::<u64>().ok()?;
+        if suffix == 0 {
+            return None;
+        }
+        let start = total.saturating_sub(suffix);
+        return Some((start, total - 1));
+    }
+    let start = start_str.trim().parse::<u64>().ok()?;
+    if start >= total {
+        return None;
+    }
+    let end = if end_str.trim().is_empty() {
+        (start + MAX_RANGE_CHUNK_BYTES - 1).min(total - 1)
+    } else {
+        end_str.trim().parse::<u64>().ok()?.min(total - 1)
+    };
+    if end < start {
+        return None;
+    }
+    Some((start, end))
+}
+
+fn build_video_poster_svg(ext: &str) -> Vec<u8> {
+    let label = ext.to_ascii_uppercase();
+    format!(
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 240'><defs><linearGradient id='v' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#1A2438'/><stop offset='1' stop-color='#2B4162'/></linearGradient></defs><rect width='320' height='240' fill='url(#v)'/><circle cx='160' cy='110' r='34' fill='rgba(255,255,255,0.16)' stroke='rgba(255,255,255,0.65)' stroke-width='3'/><polygon points='150,94 182,110 150,126' fill='#FFFFFF'/><text x='160' y='182' text-anchor='middle' font-family='Segoe UI,Arial,sans-serif' font-size='18' font-weight='600' fill='rgba(255,255,255,0.85)'>{label}</text></svg>"
+    )
+    .into_bytes()
+}
+
+pub fn resolve_protocol_response_with_range(
     db: &LibraryDb,
     cache_dir: &Path,
     uri_path: &str,
-) -> AppResult<ProtocolPayload> {
+    range_header: Option<&str>,
+) -> AppResult<ProtocolRangePayload> {
     let route = parse_protocol_route(uri_path)
         .ok_or_else(|| AppError::InvalidPath(format!("Invalid protocol route: {uri_path}")))?;
 
     match route {
         ProtocolRoute::Thumb(photo_id) => {
             let record = db.get_photo_path_record(photo_id)?;
+            if is_supported_video(&record.path) {
+                let ext = record
+                    .path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("VIDEO");
+                let bytes = build_video_poster_svg(ext);
+                let total_size = bytes.len() as u64;
+                return Ok(ProtocolRangePayload {
+                    status: 200,
+                    mime_type: "image/svg+xml",
+                    bytes,
+                    content_range: None,
+                    total_size,
+                });
+            }
             let thumb_path = match record.thumb_path {
                 Some(ref existing) if existing.exists() => existing.clone(),
                 _ => {
@@ -119,22 +198,97 @@ pub fn resolve_protocol_response(
                 }
             };
             let bytes = fs::read(&thumb_path)?;
+            let total_size = bytes.len() as u64;
             let mime_type =
                 sniff_mime_from_bytes(&bytes).unwrap_or_else(|| mime_from_path(&thumb_path));
-            Ok(ProtocolPayload { mime_type, bytes })
+            Ok(ProtocolRangePayload {
+                status: 200,
+                mime_type,
+                bytes,
+                content_range: None,
+                total_size,
+            })
         }
         ProtocolRoute::Image(photo_id) => {
             let record = db.get_photo_path_record(photo_id)?;
             if !record.path.is_file() {
                 return Err(AppError::NotFound(format!(
-                    "Image file missing: {}",
+                    "Media file missing: {}",
                     record.path.display()
                 )));
+            }
+            let total_size = fs::metadata(&record.path)?.len();
+            if let Some((start, end)) = range_header.and_then(|h| parse_byte_range(h, total_size)) {
+                let chunk_len = (end - start + 1) as usize;
+                let mut file = File::open(&record.path)?;
+                file.seek(SeekFrom::Start(start))?;
+                let mut bytes = vec![0u8; chunk_len];
+                file.read_exact(&mut bytes)?;
+                let mime_type = mime_from_path(&record.path);
+                return Ok(ProtocolRangePayload {
+                    status: 206,
+                    mime_type,
+                    bytes,
+                    content_range: Some(format!("bytes {start}-{end}/{total_size}")),
+                    total_size,
+                });
             }
             let bytes = fs::read(&record.path)?;
             let mime_type =
                 sniff_mime_from_bytes(&bytes).unwrap_or_else(|| mime_from_path(&record.path));
-            Ok(ProtocolPayload { mime_type, bytes })
+            Ok(ProtocolRangePayload {
+                status: 200,
+                mime_type,
+                bytes,
+                content_range: None,
+                total_size,
+            })
         }
+    }
+}
+
+pub fn resolve_protocol_response(
+    db: &LibraryDb,
+    cache_dir: &Path,
+    uri_path: &str,
+) -> AppResult<ProtocolPayload> {
+    let ranged = resolve_protocol_response_with_range(db, cache_dir, uri_path, None)?;
+    Ok(ProtocolPayload {
+        mime_type: ranged.mime_type,
+        bytes: ranged.bytes,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::metadata::extract_metadata;
+    use tempfile::TempDir;
+
+    #[test]
+    fn test_protocol_range_206_partial_content() {
+        let dir = TempDir::new().unwrap();
+        let folder = dir.path().join("media");
+        fs::create_dir_all(&folder).unwrap();
+        let vid = folder.join("clip.mp4");
+        fs::write(&vid, b"0123456789ABCDEF").unwrap();
+
+        let db = LibraryDb::open(&dir.path().join("test.db")).unwrap();
+        let f = db.add_folder(&folder).unwrap();
+        let meta = extract_metadata(&vid).unwrap();
+        let id = db.upsert_photo(f.id, &vid, &meta, None).unwrap();
+
+        let resp = resolve_protocol_response_with_range(
+            &db,
+            dir.path(),
+            &format!("/image/{id}"),
+            Some("bytes=4-9"),
+        )
+        .unwrap();
+        assert_eq!(resp.status, 206);
+        assert_eq!(resp.content_range.as_deref(), Some("bytes 4-9/16"));
+        assert_eq!(resp.total_size, 16);
+        assert_eq!(resp.mime_type, "video/mp4");
+        assert_eq!(resp.bytes, b"456789");
     }
 }

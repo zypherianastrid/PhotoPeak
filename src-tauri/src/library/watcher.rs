@@ -5,7 +5,7 @@ use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watche
 use serde::Serialize;
 
 use crate::error::AppResult;
-use crate::library::indexer::is_supported_image;
+use crate::library::indexer::is_supported_media;
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -45,7 +45,7 @@ impl LibraryWatcher {
                         let paths: Vec<String> = event
                             .paths
                             .into_iter()
-                            .filter(|p| is_supported_image(p))
+                            .filter(|p| is_supported_media(p))
                             .map(|p| p.to_string_lossy().to_string())
                             .collect();
                         if !paths.is_empty() {

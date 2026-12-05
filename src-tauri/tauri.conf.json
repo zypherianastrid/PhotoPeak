@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PhotoPeak",
-  "version": "0.1.1",
-  "identifier": "com.photopeak.app",
+  "productName": "MediaPeak",
+  "version": "0.2.0",
+  "identifier": "com.mediapeak.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PhotoPeak",
+        "title": "MediaPeak",
         "width": 1280,
         "height": 800,
         "minWidth": 720,
@@ -28,7 +28,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost https://ipc.localhost; img-src 'self' asset: http://asset.localhost https://asset.localhost photopeak: http://photopeak.localhost https://photopeak.localhost blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:",
+      "csp": "default-src 'self' ipc: http://ipc.localhost https://ipc.localhost; img-src 'self' asset: http://asset.localhost https://asset.localhost mediapeak: http://mediapeak.localhost https://mediapeak.localhost blob: data:; media-src 'self' asset: http://asset.localhost https://asset.localhost mediapeak: http://mediapeak.localhost https://mediapeak.localhost blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:",
       "assetProtocol": {
         "enable": true,
         "scope": ["**"]
@@ -38,10 +38,10 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
-    "publisher": "PhotoPeak",
+    "publisher": "MediaPeak",
     "category": "Graphics and Design",
-    "shortDescription": "Fast photo viewer and non-destructive photo editor for Windows",
-    "longDescription": "PhotoPeak is a lightweight Windows 64-bit photo viewer and non-destructive photo editor built with Tauri 2, Rust, React, and TypeScript.",
+    "shortDescription": "Fast media viewer, video player and non-destructive photo editor for Windows",
+    "longDescription": "MediaPeak is a lightweight Windows 64-bit photo & video viewer, advanced video player, and non-destructive photo editor built with Tauri 2, Rust, React, and TypeScript.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -52,10 +52,12 @@
       {
         "ext": [
           "jpg", "jpeg", "jpe", "jfif", "png", "apng", "webp", "avif", "aviv", "gif", "bmp",
-          "dib", "tif", "tiff", "ico", "svg", "tga", "qoi"
+          "dib", "tif", "tiff", "ico", "svg", "tga", "qoi",
+          "mp4", "m4v", "webm", "mkv", "mov", "avi", "wmv", "flv", "ogv", "3gp", "ts", "mts",
+          "m2ts", "mpg", "mpeg"
         ],
-        "name": "PhotoPeak Image",
-        "description": "Image file opened with PhotoPeak",
+        "name": "MediaPeak Media",
+        "description": "Image or video file opened with MediaPeak",
         "role": "Editor"
       }
     ],

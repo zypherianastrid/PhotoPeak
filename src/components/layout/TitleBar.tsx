@@ -6,7 +6,7 @@ import {
   subscribeWindowResize,
   toggleMaximizeWindow,
 } from "../../lib/ipc/window";
-import { PhotoPeakAppIcon } from "../icons/PhotoPeakLogo";
+import { MediaPeakAppIcon } from "../icons/MediaPeakLogo";
 import styles from "./TitleBar.module.css";
 
 interface TitleBarProps {
@@ -20,7 +20,7 @@ function handleActivateKey(e: KeyboardEvent<HTMLDivElement>, action: () => void)
   }
 }
 
-export function TitleBar({ title = "PhotoPeak" }: TitleBarProps) {
+export function TitleBar({ title = "MediaPeak" }: TitleBarProps) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function TitleBar({ title = "PhotoPeak" }: TitleBarProps) {
         data-testid="titlebar-drag"
         onDoubleClick={handleToggleMaximize}
       >
-        <PhotoPeakAppIcon size={18} />
+        <MediaPeakAppIcon size={18} />
         <span className={styles.titleText}>{title}</span>
       </div>
 

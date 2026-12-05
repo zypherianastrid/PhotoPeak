@@ -114,11 +114,14 @@ interface PersistedSettings {
   shortcuts: Record<ShortcutActionId, string>;
 }
 
-const SETTINGS_STORAGE_KEY = "photopeak.settings.v1";
+const SETTINGS_STORAGE_KEY = "mediapeak.settings.v1";
+const LEGACY_SETTINGS_STORAGE_KEY = "photopeak.settings.v1";
 
 function loadInitialSettings(): PersistedSettings {
   const defaults = createDefaultShortcuts();
-  const saved = readStoredJson<PersistedSettings>(SETTINGS_STORAGE_KEY);
+  const saved =
+    readStoredJson<PersistedSettings>(SETTINGS_STORAGE_KEY) ??
+    readStoredJson<PersistedSettings>(LEGACY_SETTINGS_STORAGE_KEY);
   const language: Language = saved?.language === "en" ? "en" : "id";
   const defaultViewerZoom: "fit" | "100" = saved?.defaultViewerZoom === "100" ? "100" : "fit";
   const defaultSlideshowSec =

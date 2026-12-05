@@ -20,7 +20,12 @@ import type { PhotoItem, PhotoSortField } from "../../lib/ipc/library";
 import { libraryAdapter } from "../../lib/ipc/libraryAdapter";
 import { isTauriRuntime } from "../../lib/ipc/window";
 import { useTranslation } from "../../i18n/useTranslation";
-import { useLibraryStore, type GridAspectRatio, type GridDensity } from "../../stores/libraryStore";
+import {
+  useLibraryStore,
+  type GridAspectRatio,
+  type GridDensity,
+  type MediaTypeFilter,
+} from "../../stores/libraryStore";
 import { formatKeyboardEventCombo, useSettingsStore } from "../../stores/settingsStore";
 import { useToastStore } from "../../stores/toastStore";
 import { BatchEditDialog } from "./BatchEditDialog";
@@ -53,6 +58,12 @@ const EXTENSION_FILTERS = [
   "tif",
   "tiff",
   "ico",
+  "mp4",
+  "webm",
+  "mkv",
+  "mov",
+  "avi",
+  "m4v",
 ] as const;
 
 export function GalleryView({
@@ -72,6 +83,7 @@ export function GalleryView({
   const search = useLibraryStore((s) => s.search);
   const sortBy = useLibraryStore((s) => s.sortBy);
   const sortDir = useLibraryStore((s) => s.sortDir);
+  const mediaType = useLibraryStore((s) => s.mediaType);
   const filterExtensions = useLibraryStore((s) => s.filterExtensions);
   const filterMinRating = useLibraryStore((s) => s.filterMinRating);
   const thumbSize = useLibraryStore((s) => s.thumbSize);
@@ -87,6 +99,7 @@ export function GalleryView({
   const setSortBy = useLibraryStore((s) => s.setSortBy);
   const toggleSortDir = useLibraryStore((s) => s.toggleSortDir);
   const setFavoritesOnly = useLibraryStore((s) => s.setFavoritesOnly);
+  const setMediaType = useLibraryStore((s) => s.setMediaType);
   const setFilterExtensions = useLibraryStore((s) => s.setFilterExtensions);
   const setFilterMinRating = useLibraryStore((s) => s.setFilterMinRating);
   const setThumbSize = useLibraryStore((s) => s.setThumbSize);
@@ -261,12 +274,23 @@ export function GalleryView({
                 value={search}
                 onValueChange={setSearch}
                 leadingIcon="search"
-                placeholder="Cari foto, tanggal, kamera"
-                ariaLabel="Cari foto"
+                placeholder="Cari foto, video, kamera"
+                ariaLabel="Cari media"
                 inputTestId="gallery-search-input"
                 clearTestId="gallery-search-clear"
               />
             </div>
+
+            <SegmentedControl<MediaTypeFilter>
+              value={mediaType}
+              onValueChange={setMediaType}
+              ariaLabel="Filter jenis media"
+              options={[
+                { value: "all", label: "Semua", testId: "media-filter-all" },
+                { value: "photo", label: "Foto", testId: "media-filter-photo" },
+                { value: "video", label: "Video", testId: "media-filter-video" },
+              ]}
+            />
 
             <Select<PhotoSortField>
               value={sortBy}

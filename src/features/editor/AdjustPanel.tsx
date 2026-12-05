@@ -8,6 +8,7 @@ import styles from "./EditorPanels.module.css";
 
 interface AdjustPanelProps {
   photoId: number;
+  sourceImage?: HTMLImageElement | null;
 }
 
 function fmtSigned(v: number, decimals = 0): string {
@@ -15,12 +16,19 @@ function fmtSigned(v: number, decimals = 0): string {
   return v > 0 ? `+${s}` : s;
 }
 
-export function AdjustPanel({ photoId }: AdjustPanelProps) {
+export function AdjustPanel({ photoId, sourceImage }: AdjustPanelProps) {
   const present = useEditorStore((s) => s.present);
   const commitParams = useEditorStore((s) => s.commitParams);
+  const beginHistoryBatch = useEditorStore((s) => s.beginHistoryBatch);
+  const endHistoryBatch = useEditorStore((s) => s.endHistoryBatch);
   const resetSection = useEditorStore((s) => s.resetSection);
   const runAutoEnhance = useEditorStore((s) => s.runAutoEnhance);
   const runAutoWhiteBalance = useEditorStore((s) => s.runAutoWhiteBalance);
+
+  const onDragStateChange = (dragging: boolean) => {
+    if (dragging) beginHistoryBatch();
+    else endHistoryBatch();
+  };
 
   const [openLight, setOpenLight] = useState(true);
   const [openColor, setOpenColor] = useState(false);
@@ -50,7 +58,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
           variant="secondary"
           icon="sun"
           testId="editor-auto-enhance"
-          onClick={() => void runAutoEnhance(photoId)}
+          onClick={() => void runAutoEnhance(photoId, sourceImage)}
         >
           Peningkatan otomatis
         </Button>
@@ -59,7 +67,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
           icon="wand"
           size="sm"
           testId="editor-auto-wb"
-          onClick={() => void runAutoWhiteBalance(photoId)}
+          onClick={() => void runAutoWhiteBalance(photoId, sourceImage)}
         >
           White Balance otomatis
         </Button>
@@ -101,6 +109,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               step={0.1}
               origin="center"
               formatValue={(v) => fmtSigned(v, 1)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setLight("exposure", v)}
               testId="adj-slider-exposure"
             />
@@ -112,6 +121,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setLight("brightness", v)}
             />
             <Slider
@@ -122,6 +132,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setLight("contrast", v)}
             />
             <Slider
@@ -132,6 +143,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setLight("highlights", v)}
             />
             <Slider
@@ -142,6 +154,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setLight("shadows", v)}
             />
             <Slider
@@ -152,6 +165,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setLight("whites", v)}
             />
             <Slider
@@ -162,6 +176,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setLight("blacks", v)}
             />
           </div>
@@ -203,6 +218,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) =>
                 commitParams((p) => ({ ...p, color: { ...p.color, saturation: v } }))
               }
@@ -215,6 +231,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) =>
                 commitParams((p) => ({ ...p, color: { ...p.color, vibrance: v } }))
               }
@@ -227,6 +244,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) =>
                 commitParams((p) => ({ ...p, color: { ...p.color, temperature: v } }))
               }
@@ -239,6 +257,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => commitParams((p) => ({ ...p, color: { ...p.color, tint: v } }))}
             />
 
@@ -267,6 +286,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={180}
               origin="center"
               formatValue={(v) => `${fmtSigned(v)}°`}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setHslField("hue", v)}
             />
             <Slider
@@ -277,6 +297,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setHslField("saturation", v)}
             />
             <Slider
@@ -287,6 +308,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setHslField("luminance", v)}
             />
 
@@ -337,6 +359,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("clarity", v)}
               testId="adj-slider-clarity"
             />
@@ -346,7 +369,9 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               defaultValue={0}
               min={0}
               max={100}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("sharpen", v)}
+              testId="adj-slider-sharpen"
             />
             <Slider
               label="Reduksi derau"
@@ -354,7 +379,9 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               defaultValue={0}
               min={0}
               max={100}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("noiseReduction", v)}
+              testId="adj-slider-nr"
             />
             <Slider
               label="Dehaze"
@@ -364,6 +391,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("dehaze", v)}
             />
             <Slider
@@ -374,6 +402,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               max={100}
               origin="center"
               formatValue={(v) => fmtSigned(v)}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("vignetteAmount", v)}
             />
             <Slider
@@ -382,6 +411,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               defaultValue={50}
               min={10}
               max={90}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("vignetteMidpoint", v)}
             />
             <Slider
@@ -390,6 +420,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               defaultValue={50}
               min={10}
               max={100}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("vignetteFeather", v)}
             />
             <Slider
@@ -398,6 +429,7 @@ export function AdjustPanel({ photoId }: AdjustPanelProps) {
               defaultValue={0}
               min={0}
               max={100}
+              onDragStateChange={onDragStateChange}
               onValueChange={(v) => setDetail("grain", v)}
             />
           </div>

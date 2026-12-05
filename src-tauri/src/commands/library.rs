@@ -90,7 +90,7 @@ pub async fn scan_library(
 
         for folder in &targets {
             let summary = scan_folder_sync(&db, folder, &cache_dir, |progress| {
-                let _ = app.emit("photopeak://index-progress", progress);
+                let _ = app.emit("mediapeak://index-progress", progress);
             })?;
             total_summary.indexed += summary.indexed;
             total_summary.removed += summary.removed;
@@ -413,7 +413,7 @@ pub async fn open_external_path(
             if let Ok(Some(folder)) = db.find_folder_for_path(std::path::Path::new(&opened_path)) {
                 let _ = scan_folder_sync(&db, &folder, &cache_dir, |_| {});
                 let _ = app.emit(
-                    "photopeak://library-changed",
+                    "mediapeak://library-changed",
                     crate::library::watcher::LibraryChangedEvent {
                         kind: crate::library::watcher::LibraryChangedKind::Created,
                         paths: vec![opened_path],
@@ -502,7 +502,7 @@ pub async fn scan_all_pc_photos(
     tokio::task::spawn_blocking(move || {
         let roots = discover_pc_photo_roots();
         scan_roots_for_photos_sync(&db, &cache_dir, &roots, &cancel, |progress| {
-            let _ = app.emit("photopeak://pc-scan-progress", progress);
+            let _ = app.emit("mediapeak://pc-scan-progress", progress);
         })
     })
     .await

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../lib/ipc/mediaTypes";
 import { libraryAdapter } from "../lib/ipc/libraryAdapter";
 import type {
   AlbumItem,
@@ -13,6 +14,7 @@ import type {
 
 export type GridDensity = "comfortable" | "compact";
 export type GridAspectRatio = "original" | "square";
+export type MediaTypeFilter = "all" | "photo" | "video";
 export const COLLECTION_PAGE_SIZE = 100;
 
 interface LibraryState {
@@ -30,6 +32,7 @@ interface LibraryState {
   sortBy: PhotoSortField;
   sortDir: SortDirection;
   favoritesOnly: boolean;
+  mediaType: MediaTypeFilter;
   filterExtensions: readonly string[];
   filterMinRating: number;
   selectedFolderId: number | null;
@@ -49,6 +52,7 @@ interface LibraryState {
   setSortBy: (sortBy: PhotoSortField) => void;
   toggleSortDir: () => void;
   setFavoritesOnly: (fav: boolean) => void;
+  setMediaType: (mediaType: MediaTypeFilter) => void;
   setFilterExtensions: (exts: readonly string[]) => void;
   setFilterMinRating: (rating: number) => void;
   setSelectedFolderId: (id: number | null) => void;
@@ -100,6 +104,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   sortBy: "takenAt",
   sortDir: "desc",
   favoritesOnly: false,
+  mediaType: "all",
   filterExtensions: [],
   filterMinRating: 0,
   selectedFolderId: null,
@@ -133,12 +138,25 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const s = get();
     const isCollectionTab =
       s.selectedFolderId === null && s.selectedAlbumId === null && !s.favoritesOnly;
+
+    let effectiveExtensions: readonly string[] | undefined =
+      s.filterExtensions.length > 0 ? s.filterExtensions : undefined;
+    if (s.mediaType !== "all") {
+      const pool: readonly string[] = s.mediaType === "video" ? VIDEO_EXTENSIONS : IMAGE_EXTENSIONS;
+      if (effectiveExtensions) {
+        const poolSet = new Set(pool);
+        effectiveExtensions = effectiveExtensions.filter((e) => poolSet.has(e.toLowerCase()));
+      } else {
+        effectiveExtensions = pool;
+      }
+    }
+
     const res = await libraryAdapter.queryPhotos({
       ...(s.selectedFolderId !== null ? { folderId: s.selectedFolderId } : {}),
       ...(s.selectedAlbumId !== null ? { albumId: s.selectedAlbumId } : {}),
       ...(s.favoritesOnly ? { favoritesOnly: true } : {}),
       ...(s.search.trim() ? { search: s.search.trim() } : {}),
-      ...(s.filterExtensions.length > 0 ? { extensions: s.filterExtensions } : {}),
+      ...(effectiveExtensions ? { extensions: effectiveExtensions } : {}),
       ...(s.filterMinRating > 0 ? { minRating: s.filterMinRating } : {}),
       sortBy: s.sortBy,
       sortDir: s.sortDir,
@@ -146,6 +164,11 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       offset: 0,
     });
     set({ photos: res.items, total: res.total });
+  },
+
+  setMediaType: (mediaType) => {
+    set({ mediaType, collectionLimit: COLLECTION_PAGE_SIZE });
+    void get().refreshPhotos();
   },
 
   setSearch: (search) => {

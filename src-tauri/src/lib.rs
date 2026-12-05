@@ -41,15 +41,20 @@ pub fn run() {
         }
         let extra_args: Vec<String> = argv.into_iter().skip(1).collect();
         if !extra_args.is_empty() {
-            let _ = app.emit("photopeak://open-args", extra_args);
+            let _ = app.emit("mediapeak://open-args", extra_args);
         }
     }));
 
     builder
-        .register_asynchronous_uri_scheme_protocol("photopeak", |ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("mediapeak", |ctx, request, responder| {
             let app_handle = ctx.app_handle().clone();
             let method = request.method().as_str().to_string();
             let uri_path = request.uri().path().to_string();
+            let range_header = request
+                .headers()
+                .get("range")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string());
 
             tauri::async_runtime::spawn(async move {
                 if method.eq_ignore_ascii_case("OPTIONS") {
@@ -57,7 +62,7 @@ pub fn run() {
                         .status(204)
                         .header("Access-Control-Allow-Origin", "*")
                         .header("Access-Control-Allow-Methods", "GET, OPTIONS")
-                        .header("Access-Control-Allow-Headers", "*")
+                        .header("Access-Control-Allow-Headers", "Range, Content-Type")
                         .body(Vec::new())
                     {
                         responder.respond(resp);
@@ -77,20 +82,30 @@ pub fn run() {
                 };
 
                 let result = tokio::task::spawn_blocking(move || {
-                    protocol::resolve_protocol_response(&db, &cache_dir, &uri_path)
+                    protocol::resolve_protocol_response_with_range(
+                        &db,
+                        &cache_dir,
+                        &uri_path,
+                        range_header.as_deref(),
+                    )
                 })
                 .await;
 
                 match result {
                     Ok(Ok(payload)) => {
-                        if let Ok(resp) = tauri::http::Response::builder()
-                            .status(200)
+                        let mut builder = tauri::http::Response::builder()
+                            .status(payload.status)
                             .header("Content-Type", payload.mime_type)
+                            .header("Accept-Ranges", "bytes")
+                            .header("Content-Length", payload.bytes.len().to_string())
                             .header("Cache-Control", "public, max-age=31536000")
                             .header("Access-Control-Allow-Origin", "*")
                             .header("Access-Control-Allow-Methods", "GET, OPTIONS")
-                            .body(payload.bytes)
-                        {
+                            .header("Access-Control-Allow-Headers", "Range, Content-Type");
+                        if let Some(ref cr) = payload.content_range {
+                            builder = builder.header("Content-Range", cr.as_str());
+                        }
+                        if let Ok(resp) = builder.body(payload.bytes) {
                             responder.respond(resp);
                         }
                     }
@@ -111,13 +126,17 @@ pub fn run() {
             let data_dir = if commands::is_e2e_active() {
                 std::env::var("APP_E2E_DATA_DIR")
                     .map(std::path::PathBuf::from)
-                    .unwrap_or_else(|_| std::env::temp_dir().join("photopeak-e2e-data"))
+                    .unwrap_or_else(|_| std::env::temp_dir().join("mediapeak-e2e-data"))
             } else {
                 app.path()
                     .app_local_data_dir()
-                    .unwrap_or_else(|_| std::env::temp_dir().join("photopeak"))
+                    .unwrap_or_else(|_| std::env::temp_dir().join("mediapeak"))
             };
-            let db_path = data_dir.join("photopeak.db");
+            let db_path = data_dir.join("mediapeak.db");
+            let legacy_db = data_dir.join("photopeak.db");
+            if !db_path.exists() && legacy_db.exists() {
+                let _ = std::fs::copy(&legacy_db, &db_path);
+            }
             let cache_dir = data_dir.join("cache");
 
             let db = LibraryDb::open(&db_path)?;
@@ -150,7 +169,7 @@ pub fn run() {
                         }
                     })
                     .await;
-                    let _ = handle.emit("photopeak://library-changed", evt);
+                    let _ = handle.emit("mediapeak://library-changed", evt);
                 });
             }) {
                 if let Ok(folders) = db.list_folders() {
@@ -227,7 +246,7 @@ pub fn run() {
             commands::imaging::batch_export_edited,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running PhotoPeak tauri application");
+        .expect("error while running MediaPeak tauri application");
 }
 
 #[cfg(test)]

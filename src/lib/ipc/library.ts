@@ -110,18 +110,18 @@ export interface PcScanProgressEvent {
 export function getThumbnailUrl(photoId: number, cacheBust?: number): string {
   const query = cacheBust !== undefined ? `?v=${cacheBust}` : "";
   if (isTauriRuntime()) {
-    return `http://photopeak.localhost/thumb/${photoId}${query}`;
+    return `http://mediapeak.localhost/thumb/${photoId}${query}`;
   }
   return `/__mock__/thumb/${photoId}${query}`;
 }
 
 /**
- * Builds a custom-protocol URL for full-resolution images without base64 overhead.
+ * Builds a custom-protocol URL for full-resolution images and range-streamed videos.
  */
 export function getFullImageUrl(photoId: number, cacheBust?: number): string {
   const query = cacheBust !== undefined ? `?v=${cacheBust}` : "";
   if (isTauriRuntime()) {
-    return `http://photopeak.localhost/image/${photoId}${query}`;
+    return `http://mediapeak.localhost/image/${photoId}${query}`;
   }
   return `/__mock__/image/${photoId}${query}`;
 }
@@ -284,17 +284,17 @@ export async function cancelPcScan(): Promise<void> {
 export async function onPcScanProgress(
   handler: (event: PcScanProgressEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<PcScanProgressEvent>("photopeak://pc-scan-progress", (e) => handler(e.payload));
+  return listen<PcScanProgressEvent>("mediapeak://pc-scan-progress", (e) => handler(e.payload));
 }
 
 export async function onIndexProgress(
   handler: (event: IndexProgressEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<IndexProgressEvent>("photopeak://index-progress", (e) => handler(e.payload));
+  return listen<IndexProgressEvent>("mediapeak://index-progress", (e) => handler(e.payload));
 }
 
 export async function onLibraryChanged(
   handler: (event: LibraryChangedEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<LibraryChangedEvent>("photopeak://library-changed", (e) => handler(e.payload));
+  return listen<LibraryChangedEvent>("mediapeak://library-changed", (e) => handler(e.payload));
 }

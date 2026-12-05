@@ -26,8 +26,10 @@ export function BatchEditDialog({ open, onOpenChange, selectedIds }: BatchEditDi
   const [saturation, setSaturation] = useState(0);
   const [format, setFormat] = useState<ExportFormat>("jpeg");
   const [quality, setQuality] = useState(90);
+  const [busy, setBusy] = useState(false);
 
   const handleApplyAndExport = async () => {
+    if (busy || selectedIds.length === 0) return;
     let dest = "D:\\Foto\\BatchEkspor";
     if (isTauriRuntime()) {
       const picked = await openDialog({
@@ -39,24 +41,34 @@ export function BatchEditDialog({ open, onOpenChange, selectedIds }: BatchEditDi
       dest = picked;
     }
 
-    const base = createDefaultEditParams();
-    const params = {
-      ...base,
-      light: { ...base.light, exposure, contrast },
-      color: { ...base.color, saturation },
-      filter: { id: filterId, intensity: 100 },
-    };
+    setBusy(true);
+    try {
+      const base = createDefaultEditParams();
+      const params = {
+        ...base,
+        light: { ...base.light, exposure, contrast },
+        color: { ...base.color, saturation },
+        filter: { id: filterId, intensity: 100 },
+      };
 
-    const count = await batchExportEdited(selectedIds, params, dest, {
-      format,
-      quality,
-      preserveExif: true,
-    });
-    onOpenChange(false);
-    pushToast({
-      title: `${count} foto selesai diproses & diekspor (${format.toUpperCase()})`,
-      tone: "success",
-    });
+      const count = await batchExportEdited(selectedIds, params, dest, {
+        format,
+        quality,
+        preserveExif: true,
+      });
+      onOpenChange(false);
+      pushToast({
+        title: `${count} foto selesai diproses & diekspor (${format.toUpperCase()})`,
+        tone: "success",
+      });
+    } catch (err) {
+      pushToast({
+        title: err instanceof Error ? err.message : "Gagal mengekspor batch",
+        tone: "danger",
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -73,6 +85,8 @@ export function BatchEditDialog({ open, onOpenChange, selectedIds }: BatchEditDi
           <Button
             variant="primary"
             testId="batch-export-confirm"
+            loading={busy}
+            disabled={selectedIds.length === 0}
             onClick={() => void handleApplyAndExport()}
           >
             Terapkan & Ekspor

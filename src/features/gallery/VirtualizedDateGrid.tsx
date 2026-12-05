@@ -12,6 +12,7 @@ import {
 import { Button, ContextMenu, Icon, type MenuItemDef } from "../../components/ui";
 import { cx, onActivateKey } from "../../components/ui/utils/keyboard";
 import type { PhotoItem } from "../../lib/ipc/library";
+import { isVideoItem } from "../../lib/ipc/mediaTypes";
 import { resolvePhotoThumbSrc } from "../../lib/ipc/libraryAdapter";
 import type { GridAspectRatio, GridDensity } from "../../stores/libraryStore";
 import {
@@ -455,6 +456,15 @@ export const VirtualizedDateGrid = memo(function VirtualizedDateGrid({
                           draggable={false}
                           className={styles.tileImg}
                         />
+                        {isVideoItem(photo) ? (
+                          <div
+                            className={styles.videoBadge}
+                            data-testid={`video-badge-${photo.id}`}
+                          >
+                            <Icon name="video" size={12} />
+                            <span>{photo.extension.toUpperCase()}</span>
+                          </div>
+                        ) : null}
                         <div className={styles.tileLabel}>{photo.fileName}</div>
                       </div>
 

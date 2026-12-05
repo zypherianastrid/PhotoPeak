@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { cx, onActivateKey } from "../../components/ui/utils/keyboard";
+import { useEditorStore } from "../../stores/editorStore";
 import type { CurvePoint, ToneCurveParams } from "./editTypes";
+import { evaluateMonotoneCurve } from "./previewRenderer";
 import styles from "./ToneCurveEditor.module.css";
 
 type CurveChannel = "rgb" | "red" | "green" | "blue";
@@ -19,6 +21,8 @@ interface ToneCurveEditorProps {
 
 export function ToneCurveEditor({ value, onChange }: ToneCurveEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const beginHistoryBatch = useEditorStore((s) => s.beginHistoryBatch);
+  const endHistoryBatch = useEditorStore((s) => s.endHistoryBatch);
   const [channel, setChannel] = useState<CurveChannel>("rgb");
   const [dragIdx, setDragIdx] = useState<number | null>(null);
 
@@ -56,17 +60,20 @@ export function ToneCurveEditor({ value, onChange }: ToneCurveEditorProps) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Curve polyline
+    // Smooth monotone cubic curve matching preview LUT
     const sorted = [...points].sort((a, b) => a.x - b.x);
     ctx.strokeStyle = CHANNEL_COLORS[channel];
     ctx.lineWidth = 2;
     ctx.beginPath();
-    sorted.forEach((pt, i) => {
-      const px = pt.x * w;
-      const py = (1 - pt.y) * h;
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const x = i / steps;
+      const y = evaluateMonotoneCurve(sorted, x);
+      const px = x * w;
+      const py = (1 - y) * h;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
-    });
+    }
     ctx.stroke();
 
     // Control points
@@ -83,15 +90,28 @@ export function ToneCurveEditor({ value, onChange }: ToneCurveEditorProps) {
     });
   }, [points, channel]);
 
-  const toNormalized = (e: PointerEvent<HTMLCanvasElement>): CurvePoint => {
+  const toNormalized = (
+    e: PointerEvent<HTMLCanvasElement> | MouseEvent<HTMLCanvasElement>,
+  ): CurvePoint => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
     const y = Math.min(1, Math.max(0, 1 - (e.clientY - rect.top) / Math.max(1, rect.height)));
     return { x: Number(x.toFixed(3)), y: Number(y.toFixed(3)) };
   };
 
+  const removePointAt = (e: MouseEvent<HTMLCanvasElement>) => {
+    const pt = toNormalized(e);
+    const hitIdx = points.findIndex((p) => Math.hypot(p.x - pt.x, p.y - pt.y) < 0.08);
+    if (hitIdx > 0 && hitIdx < points.length - 1) {
+      const next = points.filter((_, idx) => idx !== hitIdx);
+      onChange({ ...value, [channel]: next });
+    }
+  };
+
   const handlePointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    beginHistoryBatch();
     const pt = toNormalized(e);
     const hitIdx = points.findIndex((p) => Math.hypot(p.x - pt.x, p.y - pt.y) < 0.08);
     if (hitIdx !== -1) {
@@ -111,9 +131,11 @@ export function ToneCurveEditor({ value, onChange }: ToneCurveEditorProps) {
       if (idx !== dragIdx) return p;
       if (idx === 0) return { x: 0, y: pt.y };
       if (idx === points.length - 1) return { x: 1, y: pt.y };
-      return pt;
+      const minX = (points[idx - 1]?.x ?? 0) + 0.02;
+      const maxX = (points[idx + 1]?.x ?? 1) - 0.02;
+      return { x: Math.min(maxX, Math.max(minX, pt.x)), y: pt.y };
     });
-    onChange({ ...value, [channel]: updated.sort((a, b) => a.x - b.x) });
+    onChange({ ...value, [channel]: updated });
   };
 
   const handlePointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
@@ -122,6 +144,7 @@ export function ToneCurveEditor({ value, onChange }: ToneCurveEditorProps) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     setDragIdx(null);
+    endHistoryBatch();
   };
 
   return (
@@ -176,9 +199,16 @@ export function ToneCurveEditor({ value, onChange }: ToneCurveEditorProps) {
           height={140}
           data-testid="tone-curve-canvas"
           className={styles.canvas}
+          style={{ touchAction: "none" }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onLostPointerCapture={handlePointerUp}
+          onDoubleClick={removePointAt}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            removePointAt(e);
+          }}
         />
       </div>
     </div>

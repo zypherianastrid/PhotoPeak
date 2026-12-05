@@ -20,6 +20,7 @@ function applySnap(value: number, snapPoints: readonly number[] | undefined, spa
 export interface SliderProps {
   value: number;
   onValueChange: (value: number) => void;
+  onDragStateChange?: (dragging: boolean) => void;
   min?: number;
   max?: number;
   step?: number;
@@ -37,6 +38,7 @@ export interface SliderProps {
 export function Slider({
   value,
   onValueChange,
+  onDragStateChange,
   min = 0,
   max = 100,
   step = 1,
@@ -72,9 +74,10 @@ export function Slider({
   );
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (disabled) return;
+    if (disabled || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragging(true);
+    onDragStateChange?.(true);
     commitFromClientX(e.clientX);
   };
 
@@ -83,12 +86,13 @@ export function Slider({
     commitFromClientX(e.clientX);
   };
 
-  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
+  const endDrag = (e: PointerEvent<HTMLDivElement>) => {
     if (!dragging) return;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     setDragging(false);
+    onDragStateChange?.(false);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -138,7 +142,8 @@ export function Slider({
         className={cx(styles.trackWrap, disabled && styles.disabled)}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerUp={endDrag}
+        onLostPointerCapture={endDrag}
         onDoubleClick={handleDoubleClick}
       >
         <div className={styles.track}>
